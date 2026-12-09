@@ -1,0 +1,62 @@
+---
+import Layout from '../../../components/Layout.astro';
+import ModerationList from '../../../components/ModerationList';
+import { ServiceError } from '../../../server/errors';
+import { getOwnPage, listWishes } from '../../../server/pages';
+import type { PageDto, WishDto } from '../../../shared/types';
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/login');
+
+const id = Astro.params.id ?? '';
+let denied: string | null = null;
+let missing = false;
+let page: PageDto | null = null;
+let wishes: WishDto[] = [];
+
+try {
+  page = await getOwnPage(user.id, id);
+  wishes = await listWishes(user.id, id);
+} catch (error) {
+  if (error instanceof ServiceError && error.status === 403) {
+    Astro.response.status = 403;
+    denied = error.message;
+  } else if (error instanceof ServiceError && error.status === 404) {
+    Astro.response.status = 404;
+    missing = true;
+  } else {
+    throw error;
+  }
+}
+---
+
+<Layout title={page ? `Пожелания — ${page.title}` : 'Пожелания'}>
+  <main class="shell">
+    <p><a class="back" href={page ? `/cabinet/${page.id}` : '/cabinet'}>← К редактору</a></p>
+    {denied && (
+      <section class="panel" style="padding:24px;">
+        <h1 class="serif">Нет доступа</h1>
+        <p>{denied}</p>
+      </section>
+    )}
+    {missing && (
+      <section class="panel" style="padding:24px;">
+        <h1 class="serif">Страница не найдена</h1>
+      </section>
+    )}
+    {page && (
+      <>
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Очередь модерации</p>
+            <h1>{page.title}</h1>
+            <p class="muted">
+              Новые пожелания приходят со статусом «На модерации». На опубликованной странице гости видят только одобренные.
+            </p>
+          </div>
+        </div>
+        <ModerationList client:load initialWishes={wishes} />
+      </>
+    )}
+  </main>
+</Layout>

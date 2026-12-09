@@ -1,0 +1,52 @@
+---
+import Layout from '../components/Layout.astro';
+
+const user = Astro.locals.user;
+---
+
+<Layout title="Поздравляем!">
+  <main class="shell">
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Свадьба · юбилей · день рождения</p>
+        <h1>Одна ссылка вместо десятка чатов</h1>
+        <p class="lede">
+          Организатор готовит страницу к празднику, гости оставляют пожелания, а получатель потом перечитывает только то, что вы одобрили.
+        </p>
+        <div class="actions">
+          {user ? (
+            <a class="btn btn-primary" href="/cabinet">Открыть кабинет</a>
+          ) : (
+            <>
+              <a class="btn btn-primary" href="/register">Создать страницу</a>
+              <a class="btn btn-ghost" href="/login">Войти</a>
+            </>
+          )}
+        </div>
+      </div>
+      <article class="invite" aria-hidden="true">
+        <p class="eyebrow" style="color:#f0d7a4;">Юбилей</p>
+        <h2>С юбилеем!</h2>
+        <p>Для Елены Викторовны. Здесь соберутся пожелания, которые прошли проверку.</p>
+      </article>
+    </section>
+
+    <section class="steps">
+      <article class="step">
+        <span>01</span>
+        <h3>Черновик</h3>
+        <p>Выберите повод, напишите текст и загрузите обложку. Пока страница не опубликована, по ссылке её не видно.</p>
+      </article>
+      <article class="step">
+        <span>02</span>
+        <h3>Гости</h3>
+        <p>После публикации гости открывают ссылку без регистрации и оставляют имя и пожелание. Оно ждёт проверки.</p>
+      </article>
+      <article class="step">
+        <span>03</span>
+        <h3>Подарок</h3>
+        <p>Одобренные слова остаются на странице. Ту же ссылку можно подарить получателю и показать на праздничном экране.</p>
+      </article>
+    </section>
+  </main>
+</Layout>

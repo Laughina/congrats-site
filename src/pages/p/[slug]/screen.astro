@@ -1,0 +1,36 @@
+---
+import Layout from '../../../components/Layout.astro';
+import NotFound from '../../../components/NotFound.astro';
+import FestiveScreen from '../../../components/FestiveScreen';
+import { ServiceError } from '../../../server/errors';
+import { getPublicPage } from '../../../server/pages';
+
+const slug = Astro.params.slug ?? '';
+let page = null;
+try {
+  page = await getPublicPage(slug);
+} catch (error) {
+  if (error instanceof ServiceError && error.status === 404) {
+    Astro.response.status = 404;
+  } else {
+    throw error;
+  }
+}
+---
+
+{page ? (
+  <Layout title={`Экран — ${page.title}`} bare>
+    <FestiveScreen
+      client:load
+      slug={page.slug}
+      occasion={page.occasion}
+      occasionLabel={page.occasionLabel}
+      recipientName={page.recipientName}
+      title={page.title}
+      initialWishes={page.wishes}
+      backPath={`/p/${page.slug}`}
+    />
+  </Layout>
+) : (
+  <NotFound />
+)}

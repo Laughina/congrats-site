@@ -1,0 +1,76 @@
+---
+import Layout from '../../components/Layout.astro';
+import Editor from '../../components/Editor';
+import { ServiceError } from '../../server/errors';
+import { getOwnPage } from '../../server/pages';
+import type { PageDto } from '../../shared/types';
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/login');
+
+const id = Astro.params.id ?? '';
+let denied: string | null = null;
+let missing = false;
+let page: PageDto | null = null;
+
+try {
+  page = await getOwnPage(user.id, id);
+} catch (error) {
+  if (error instanceof ServiceError && error.status === 403) {
+    Astro.response.status = 403;
+    denied = error.message;
+  } else if (error instanceof ServiceError && error.status === 404) {
+    Astro.response.status = 404;
+    missing = true;
+  } else {
+    throw error;
+  }
+}
+
+const noticeParam = Astro.url.searchParams.get('saved')
+  ? 'Черновик сохранён. Обновите страницу — данные на месте.'
+  : Astro.url.searchParams.get('published')
+    ? 'Страница опубликована. Ссылку можно отправить гостям и получателю.'
+    : Astro.url.searchParams.get('error');
+
+const publicUrl = page ? new URL(page.publicPath, Astro.url).href : null;
+const screenUrl = page ? new URL(page.screenPath, Astro.url).href : null;
+---
+
+<Layout title={page ? `${page.title} — кабинет` : 'Страница'}>
+  <main class="shell">
+    <p><a class="back" href="/cabinet">← Кабинет</a></p>
+    {denied && (
+      <section class="panel" style="padding:24px;">
+        <h1 class="serif" style="margin-top:0;">Нет доступа</h1>
+        <p>{denied} Редактировать, публиковать и модерировать может только владелец.</p>
+      </section>
+    )}
+    {missing && (
+      <section class="panel" style="padding:24px;">
+        <h1 class="serif" style="margin-top:0;">Страница не найдена</h1>
+      </section>
+    )}
+    {page && publicUrl && screenUrl && (
+      <>
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Редактор</p>
+            <h1>{page.title}</h1>
+          </div>
+          <a class="btn btn-ghost" href={`/cabinet/${page.id}/moderation`}>
+            Пожелания
+            {page.pendingCount > 0 && <span class="count">{page.pendingCount}</span>}
+          </a>
+        </div>
+        <Editor
+          client:load
+          page={page}
+          publicUrl={publicUrl}
+          screenUrl={screenUrl}
+          initialNotice={noticeParam}
+        />
+      </>
+    )}
+  </main>
+</Layout>

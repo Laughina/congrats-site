@@ -1,0 +1,24 @@
+---
+const user = Astro.locals.user;
+const home = user ? '/cabinet' : '/';
+---
+
+<header class="site-header">
+  <a class="logo" href={home}>Поздравляем!</a>
+  <nav class="nav">
+    {user ? (
+      <>
+        <span class="user-name">{user.name}</span>
+        <a href="/cabinet">Кабинет</a>
+        <form method="post" action="/api/auth/logout">
+          <button class="btn btn-ghost" type="submit">Выйти</button>
+        </form>
+      </>
+    ) : (
+      <>
+        <a href="/login">Войти</a>
+        <a class="btn btn-primary" href="/register">Регистрация</a>
+      </>
+    )}
+  </nav>
+</header>

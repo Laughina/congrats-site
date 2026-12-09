@@ -1,0 +1,19 @@
+---
+import Layout from '../../components/Layout.astro';
+import Editor from '../../components/Editor';
+
+if (!Astro.locals.user) return Astro.redirect('/login');
+---
+
+<Layout title="Новая страница — Поздравляем!">
+  <main class="shell">
+    <p><a class="back" href="/cabinet">← Кабинет</a></p>
+    <div class="page-head">
+      <div>
+        <p class="eyebrow">Редактор</p>
+        <h1>Новое поздравление</h1>
+      </div>
+    </div>
+    <Editor client:load page={null} publicUrl={null} screenUrl={null} />
+  </main>
+</Layout>

@@ -1,0 +1,25 @@
+---
+import Layout from '../components/Layout.astro';
+import AuthForm from '../components/AuthForm';
+
+if (Astro.locals.user) return Astro.redirect('/cabinet');
+---
+
+<Layout title="Вход — Поздравляем!">
+  <main class="shell narrow">
+    <p class="eyebrow">Организатор</p>
+    <h1 class="serif" style="font-size:3.2rem;margin:0 0 8px;">Вход в кабинет</h1>
+    <p class="muted">Гостям и получателю вход не нужен — им достаточно ссылки.</p>
+    <div class="panel" style="padding:20px;margin-top:18px;">
+      <AuthForm client:load mode="login" />
+    </div>
+    <aside class="panel" style="padding:16px;margin-top:14px;">
+      <p class="eyebrow">Демо для защиты</p>
+      <p style="margin:0;">
+        Email <strong>organizer@example.com</strong><br />
+        Пароль <strong>Demo12345</strong>
+      </p>
+    </aside>
+    <p class="muted">Нет аккаунта? <a href="/register">Регистрация</a></p>
+  </main>
+</Layout>

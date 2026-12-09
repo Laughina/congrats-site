@@ -1,0 +1,68 @@
+---
+import Layout from '../../components/Layout.astro';
+import NotFound from '../../components/NotFound.astro';
+import WishForm from '../../components/WishForm';
+import { ServiceError } from '../../server/errors';
+import { getPublicPage } from '../../server/pages';
+import { formatWhen } from '../../shared/format';
+
+const slug = Astro.params.slug ?? '';
+let page = null;
+try {
+  page = await getPublicPage(slug);
+} catch (error) {
+  if (error instanceof ServiceError && error.status === 404) {
+    Astro.response.status = 404;
+  } else {
+    throw error;
+  }
+}
+---
+
+{page ? (
+  <Layout title={`${page.title} — для ${page.recipientName}`} description={page.greeting.slice(0, 160)}>
+    <main class:list={['shell', 'public']} data-occasion={page.occasion}>
+      <section class="hero-cover">
+        {page.coverUrl && (
+          <img
+            src={page.coverUrl}
+            srcset={page.coverSrcSet ?? undefined}
+            sizes="(max-width: 800px) 100vw, 960px"
+            alt={`Обложка: ${page.title}`}
+            width="1600"
+            height="900"
+          />
+        )}
+        <div class="veil"></div>
+        <div class="hero-copy">
+          <span class="chip">{page.occasionLabel}</span>
+          <h1>{page.title}</h1>
+          <p>Для {page.recipientName}</p>
+        </div>
+      </section>
+
+      <article class="panel letter">
+        <p>{page.greeting}</p>
+      </article>
+
+      <h2 class="section-title serif">Пожелания</h2>
+      {page.wishes.length === 0 ? (
+        <p class="muted">Пока нет одобренных пожеланий. Если вы только что отправили своё — оно ждёт проверки.</p>
+      ) : (
+        <div class="wish-list">
+          {page.wishes.map((wish) => (
+            <article class="panel wish">
+              <blockquote>{wish.text}</blockquote>
+              <p class="muted" style="margin:10px 0 0;">{wish.authorName} · {formatWhen(wish.createdAt)}</p>
+            </article>
+          ))}
+        </div>
+      )}
+
+      <h2 class="section-title serif">Написать</h2>
+      <WishForm client:load slug={page.slug} />
+    </main>
+  </Layout>
+) : (
+  <NotFound />
+)}

@@ -1,0 +1,73 @@
+---
+import Layout from '../../components/Layout.astro';
+import CopyButton from '../../components/CopyButton';
+import { listOwnPages } from '../../server/pages';
+import { PAGE_STATUS_LABEL } from '../../shared/labels';
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/login');
+
+const pages = await listOwnPages(user.id);
+
+function badge(status: string) {
+  if (status === 'published') return 'badge badge-ok';
+  if (status === 'unpublished') return 'badge badge-off';
+  return 'badge badge-wait';
+}
+---
+
+<Layout title="Кабинет — Поздравляем!">
+  <main class="shell">
+    <div class="page-head">
+      <div>
+        <p class="eyebrow">Кабинет</p>
+        <h1>Ваши страницы</h1>
+        <p class="muted">Здесь только поздравления, которые создали вы.</p>
+      </div>
+      <a class="btn btn-primary" href="/cabinet/new">Новая страница</a>
+    </div>
+
+    {pages.length === 0 ? (
+      <section class="panel empty">
+        <h2 class="serif" style="font-size:2.2rem;margin:0 0 8px;">Пока пусто</h2>
+        <p class="muted">Создайте первую страницу к празднику: повод, текст и обложка.</p>
+        <a class="btn btn-accent" href="/cabinet/new">Начать черновик</a>
+      </section>
+    ) : (
+      <section class="grid-cards">
+        {pages.map((page) => {
+          const publicUrl = new URL(page.publicPath, Astro.url).href;
+          const screenUrl = new URL(page.screenPath, Astro.url).href;
+          return (
+            <article class="card">
+              <div class="meta-row">
+                <span class={badge(page.status)}>{PAGE_STATUS_LABEL[page.status]}</span>
+                {page.pendingCount > 0 && <span class="count" title="Ожидают проверки">{page.pendingCount}</span>}
+              </div>
+              <h2>{page.title}</h2>
+              <p class="muted" style="margin:0;">Для {page.recipientName}</p>
+              <div class="card-actions">
+                <a class="btn btn-ghost" href={`/cabinet/${page.id}`}>Редактировать</a>
+                <a class="btn btn-ghost" href={`/cabinet/${page.id}/moderation`}>
+                  Пожелания
+                  {page.pendingCount > 0 && <span class="count">{page.pendingCount}</span>}
+                </a>
+              </div>
+              {page.status === 'published' && (
+                <div>
+                  <p class="share-url">{publicUrl}</p>
+                  <CopyButton client:load url={publicUrl} />
+                  <div class="card-actions" style="margin-top:8px;">
+                    <a href={publicUrl} target="_blank" rel="noreferrer">Открыть</a>
+                    <a href={screenUrl} target="_blank" rel="noreferrer">Праздничный экран</a>
+                  </div>
+                </div>
+              )}
+              {page.status !== 'published' && <p class="muted" style="margin:0;">Ссылка в кабинете появится после публикации. Адрес черновика виден в редакторе.</p>}
+            </article>
+          );
+        })}
+      </section>
+    )}
+  </main>
+</Layout>

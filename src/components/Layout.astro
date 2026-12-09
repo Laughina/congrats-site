@@ -1,0 +1,35 @@
+---
+import '../styles/global.css';
+import Header from './Header.astro';
+
+interface Props {
+  title: string;
+  description?: string;
+  bare?: boolean;
+}
+
+const {
+  title,
+  description = 'Страница поздравления и пожеланий гостей — одна ссылка в подарок.',
+  bare = false,
+} = Astro.props;
+---
+
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    {bare ? <slot /> : (
+      <>
+        <Header />
+        <slot />
+        <footer class="site-footer">Поздравляем! · одна ссылка вместо десятка чатов</footer>
+      </>
+    )}
+  </body>
+</html>

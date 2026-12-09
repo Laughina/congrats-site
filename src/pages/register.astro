@@ -1,0 +1,18 @@
+---
+import Layout from '../components/Layout.astro';
+import AuthForm from '../components/AuthForm';
+
+if (Astro.locals.user) return Astro.redirect('/cabinet');
+---
+
+<Layout title="Регистрация — Поздравляем!">
+  <main class="shell narrow">
+    <p class="eyebrow">Организатор</p>
+    <h1 class="serif" style="font-size:3.2rem;margin:0 0 8px;">Новый кабинет</h1>
+    <p class="muted">Аккаунт нужен только тому, кто готовит страницу и проверяет пожелания.</p>
+    <div class="panel" style="padding:20px;margin-top:18px;">
+      <AuthForm client:load mode="register" />
+    </div>
+    <p class="muted">Уже есть кабинет? <a href="/login">Войти</a></p>
+  </main>
+</Layout>
