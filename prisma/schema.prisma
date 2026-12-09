@@ -1,0 +1,72 @@
+// База одна, файл SQLite. Её создаёт команда npm run setup.
+// Внешних сервисов нет: всё лежит в папке data/ рядом с проектом.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// Организатор. Гости и получатель в эту таблицу не попадают: им регистрация не нужна.
+model User {
+  id           String    @id
+  email        String    @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  sessions     Session[]
+  pages        Page[]
+}
+
+/// Сессия — случайный секрет в HttpOnly-cookie. В базе хранится тот же секрет и срок.
+model Session {
+  id        String   @id
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Страница поздравления.
+/// status: draft — черновик, published — открыта по ссылке, unpublished — снята с публикации.
+/// slug не меняется: после снятия с публикации та же ссылка снова заработает, если опубликовать.
+model Page {
+  id            String    @id
+  ownerId       String
+  slug          String    @unique
+  occasion      String
+  recipientName String
+  title         String
+  greeting      String
+  /// Имя набора файлов обложки без ширины и расширения. Пусто, пока файл не загружен.
+  coverBase     String?
+  /// Ширины через запятую, например "480,960,1600".
+  coverWidths   String?
+  status        String    @default("draft")
+  publishedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  owner         User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  wishes        Wish[]
+
+  @@index([ownerId])
+}
+
+/// Пожелание гостя.
+/// status: pending = «На модерации», approved = «Одобрено», rejected = «Отклонено».
+model Wish {
+  id         String   @id
+  pageId     String
+  authorName String
+  text       String
+  status     String   @default("pending")
+  createdAt  DateTime @default(now())
+  page       Page     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId, status])
+}

@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.astro/
+.env
+data/*.db
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
+data/covers/
+data/e2e-covers/
+data/vitest-covers/
+test-results/
+playwright-report/
+blob-report/
+*.log
+.DS_Store
