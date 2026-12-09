@@ -40,6 +40,7 @@ async function ensureCover(pageId: string, from: string, to: string) {
 }
 
 async function main() {
+  const full = process.argv.includes('--full');
   ensureCoverDir();
   const passwordHash = await hashPassword(DEMO_PASSWORD);
   const user = await prisma.user.upsert({
@@ -52,6 +53,13 @@ async function main() {
       passwordHash,
     },
   });
+
+  if (!full) {
+    console.log(`Демо-организатор: ${DEMO_EMAIL} / ${DEMO_PASSWORD}`);
+    console.log('Кабинет пустой — страницу для защиты создайте в редакторе.');
+    console.log('Готовый пример: npm run seed:full');
+    return;
+  }
 
   await ensureSample(user.id, {
     title: 'С юбилеем!',
@@ -91,7 +99,7 @@ async function main() {
   });
 
   console.log(`Демо-организатор: ${DEMO_EMAIL} / ${DEMO_PASSWORD}`);
-  console.log('В кабинете есть опубликованная страница «С юбилеем!» и черновик.');
+  console.log('Добавлены пример «С юбилеем!» и черновик ко дню рождения.');
 }
 
 async function ensureSample(

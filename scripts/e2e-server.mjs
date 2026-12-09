@@ -21,7 +21,7 @@ function run(command, args) {
 }
 
 await run('npx', ['prisma', 'migrate', 'deploy']);
-await run('npx', ['tsx', 'prisma/seed.ts']);
+await run('npx', ['tsx', 'prisma/seed.ts', '--full']);
 
 const dev = spawn('npx', ['astro', 'dev', '--force', '--port', '4400', '--host', '127.0.0.1'], {
   stdio: 'inherit',
