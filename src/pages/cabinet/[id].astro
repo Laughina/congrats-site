@@ -58,10 +58,6 @@ const screenUrl = page ? new URL(page.screenPath, Astro.url).href : null;
             <p class="eyebrow">Редактор</p>
             <h1>{page.title}</h1>
           </div>
-          <a class="btn btn-ghost" href={`/cabinet/${page.id}/moderation`}>
-            Пожелания
-            {page.pendingCount > 0 && <span class="count">{page.pendingCount}</span>}
-          </a>
         </div>
         <Editor
           client:load

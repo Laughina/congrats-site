@@ -27,7 +27,21 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(initialNotice ?? null);
   const [pending, setPending] = useState(false);
+  const [link, setLink] = useState(publicUrl);
+  const [screenLink, setScreenLink] = useState(screenUrl);
   const hydrated = useHydrated();
+
+  function remember(saved: PageDto) {
+    setPage(saved);
+    const origin = window.location.origin;
+    setLink(`${origin}${saved.publicPath}`);
+    setScreenLink(`${origin}${saved.screenPath}`);
+    if (saved.coverUrl) setPreview(saved.coverUrl);
+    const next = `/cabinet/${saved.id}`;
+    if (window.location.pathname !== next) {
+      window.history.pushState({}, '', next);
+    }
+  }
 
   function onCover(next: File | null) {
     if (!next) return;
@@ -72,12 +86,7 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
     try {
       const saved = await save();
       if (!saved) return;
-      if (!page) {
-        window.location.assign(`/cabinet/${saved.id}?saved=1`);
-        return;
-      }
-      setPage(saved);
-      if (saved.coverUrl) setPreview(saved.coverUrl);
+      remember(saved);
       setNotice('Черновик сохранён. Обновите страницу — текст и обложка на месте.');
     } finally {
       setPending(false);
@@ -92,22 +101,12 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
       const response = await fetch(`/api/pages/${saved.id}/publish`, { method: 'POST' });
       const data = (await response.json()) as SaveResponse;
       if (!response.ok || !data.page) {
-        const message = data.error ?? 'Не удалось опубликовать.';
-        if (!page) {
-          window.location.assign(`/cabinet/${saved.id}?error=${encodeURIComponent(message)}`);
-          return;
-        }
-        setPage(saved);
-        setError(message);
+        remember(saved);
+        setError(data.error ?? 'Не удалось опубликовать.');
         setNotice(null);
         return;
       }
-      if (!page) {
-        window.location.assign(`/cabinet/${saved.id}?published=1`);
-        return;
-      }
-      setPage(data.page);
-      if (data.page.coverUrl) setPreview(data.page.coverUrl);
+      remember(data.page);
       setNotice('Страница опубликована. Ссылку можно отправить гостям и получателю.');
     } finally {
       setPending(false);
@@ -125,7 +124,7 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
         setError(data.error ?? 'Не удалось снять страницу с публикации.');
         return;
       }
-      setPage(data.page);
+      remember(data.page);
       setNotice('Страница снята с публикации. Ссылка больше не открывается, текст и пожелания сохранены.');
     } finally {
       setPending(false);
@@ -142,6 +141,7 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
 
   return (
     <div className="editor-layout" data-hydrated={hydrated ? 'yes' : 'no'}>
+      {pending && <div className="progress" aria-hidden="true" />}
       <form className="form" onSubmit={onDraft}>
         {notice && <p className="notice">{notice}</p>}
         {error && (
@@ -251,25 +251,34 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
           )}
         </div>
 
-        {publicUrl && (
+        {page && (
+          <p>
+            <a href={`/cabinet/${page.id}/moderation`}>
+              Пожелания
+              {page.pendingCount > 0 ? ` (${page.pendingCount})` : ''}
+            </a>
+          </p>
+        )}
+
+        {link && (
           <section className="panel" style={{ padding: 16 }}>
             <p className="eyebrow">Ссылка</p>
             <p data-testid="page-status" style={{ marginTop: 0 }}>
               {PAGE_STATUS_LABEL[status]}
             </p>
             <p className="muted">{linkNote}</p>
-            <p className="share-url">{publicUrl}</p>
-            <input className="file-input" data-testid="public-link" readOnly value={publicUrl} aria-label="Публичная ссылка" />
-            <CopyButton url={publicUrl} />
-            {screenUrl && status === 'published' && (
+            <p className="share-url">{link}</p>
+            <input className="file-input" data-testid="public-link" readOnly value={link} aria-label="Публичная ссылка" />
+            <CopyButton url={link} />
+            {screenLink && status === 'published' && (
               <p>
-                <a href={screenUrl}>Открыть праздничный экран</a>
+                <a href={screenLink}>Открыть праздничный экран</a>
               </p>
             )}
           </section>
         )}
 
-        {publicUrl && status === 'published' && <QrCard url={publicUrl} />}
+        {link && status === 'published' && <QrCard url={link} />}
       </form>
 
       <aside className={`preview panel public`} data-occasion={occasion || 'celebration'}>

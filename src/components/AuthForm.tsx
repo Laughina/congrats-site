@@ -38,7 +38,8 @@ export default function AuthForm({ mode }: Props) {
         setError(data.error ?? 'Не удалось войти.');
         return;
       }
-      window.location.assign('/cabinet');
+      const { navigate } = await import('astro:transitions/client');
+      await navigate('/cabinet');
     } catch {
       setError('Нет связи с сервером.');
     } finally {

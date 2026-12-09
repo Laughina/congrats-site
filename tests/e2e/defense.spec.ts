@@ -27,7 +27,7 @@ test('сценарий защиты: черновик, публикация, м�
   await expect(owner.getByAltText('Предпросмотр обложки')).toBeVisible();
 
   await owner.getByRole('button', { name: 'Сохранить черновик' }).click();
-  await owner.waitForURL(/\/cabinet\/[a-f0-9]+/);
+  await expect(owner).toHaveURL(/\/cabinet\/[a-f0-9]+/);
   await expect(owner.getByLabel('Заголовок')).toHaveValue('С юбилеем, проверка');
   await owner.reload();
   await expect(owner.getByLabel('Имя получателя')).toHaveValue('Елена Тестова');
@@ -130,7 +130,7 @@ test('чужой организатор не открывает чужую ст�
   await other.getByLabel('Email').fill(email);
   await other.getByLabel('Пароль').fill('Demo12345');
   await other.getByRole('button', { name: 'Создать аккаунт' }).click();
-  await other.waitForURL(/\/cabinet\/?$/);
+  await expect(other).toHaveURL(/\/cabinet\/?$/);
 
   const response = await other.goto(`/cabinet/${id}`);
   expect(response?.status()).toBe(403);
@@ -156,13 +156,41 @@ test('на узком экране страница не разъезжаетс�
   await context.close();
 });
 
+test('кнопки не перезагружают документ', async ({ page }) => {
+  const documents: string[] = [];
+  await page.goto('/login');
+  page.on('request', (request) => {
+    if (request.resourceType() === 'document') documents.push(new URL(request.url()).pathname);
+  });
+  await page.locator('form[data-hydrated="yes"]').waitFor();
+  await page.getByLabel('Email').fill(DEMO_EMAIL);
+  await page.getByLabel('Пароль').fill(DEMO_PASSWORD);
+  await page.getByRole('button', { name: 'Войти' }).click();
+  await expect(page).toHaveURL(/\/cabinet\/?$/);
+  expect(documents, `вход вызвал загрузку документа: ${documents.join(', ')}`).toEqual([]);
+
+  await page.getByRole('link', { name: 'Новая страница' }).click();
+  await expect(page).toHaveURL(/\/cabinet\/new/);
+  await page.locator('[data-hydrated="yes"]').waitFor();
+  expect(documents, `переход вызвал загрузку документа: ${documents.join(', ')}`).toEqual([]);
+
+  await page.locator('input[value="birthday"]').evaluate((node) => (node as HTMLInputElement).click());
+  await page.getByLabel('Имя получателя').fill('Проверка');
+  await page.getByLabel('Заголовок').fill('Без перезагрузки');
+  await page.getByLabel('Текст поздравления').fill('Текст остаётся на месте.');
+  await page.getByRole('button', { name: 'Сохранить черновик' }).click();
+  await expect(page).toHaveURL(/\/cabinet\/[a-f0-9]+/);
+  await expect(page.getByLabel('Заголовок')).toHaveValue('Без перезагрузки');
+  expect(documents, `сохранение вызвало загрузку документа: ${documents.join(', ')}`).toEqual([]);
+});
+
 async function login(page: Page, email: string, password: string) {
   await page.goto('/login');
   await page.locator('form[data-hydrated="yes"]').waitFor();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Пароль').fill(password);
   await page.getByRole('button', { name: 'Войти' }).click();
-  await page.waitForURL(/\/cabinet\/?$/, { timeout: 40_000 });
+  await expect(page).toHaveURL(/\/cabinet\/?$/, { timeout: 40_000 });
 }
 
 async function leaveWish(page: Page, name: string, text: string) {

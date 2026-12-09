@@ -30,6 +30,9 @@ export default function ModerationList({ initialWishes }: Props) {
   );
 
   async function decide(id: string, status: Extract<WishStatus, 'approved' | 'rejected'>) {
+    const snapshot = wishes;
+    const statusLabel = status === 'approved' ? 'Одобрено' : 'Отклонено';
+    setWishes((current) => current.map((wish) => (wish.id === id ? { ...wish, status, statusLabel } : wish)));
     setBusyId(id);
     setError(null);
     try {
@@ -40,11 +43,13 @@ export default function ModerationList({ initialWishes }: Props) {
       });
       const data = (await response.json()) as { wish?: WishDto; error?: string };
       if (!response.ok || !data.wish) {
+        setWishes(snapshot);
         setError(data.error ?? 'Не удалось изменить статус.');
         return;
       }
       setWishes((current) => current.map((wish) => (wish.id === id ? data.wish! : wish)));
     } catch {
+      setWishes(snapshot);
       setError('Нет связи с сервером.');
     } finally {
       setBusyId(null);

@@ -1,6 +1,8 @@
 ---
+import { ClientRouter } from 'astro:transitions';
 import '../styles/global.css';
 import Header from './Header.astro';
+import LogoutButton from './LogoutButton';
 
 interface Props {
   title: string;
@@ -13,6 +15,9 @@ const {
   description = 'Страница поздравления и пожеланий гостей — одна ссылка в подарок.',
   bare = false,
 } = Astro.props;
+
+const user = Astro.locals.user;
+const cabinet = Astro.url.pathname.startsWith('/cabinet');
 ---
 
 <html lang="ru">
@@ -22,13 +27,33 @@ const {
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <ClientRouter fallback="swap" />
   </head>
   <body>
-    {bare ? <slot /> : (
+    {bare ? (
+      <slot />
+    ) : cabinet && user ? (
+      <div class="app-shell">
+        <aside class="sidebar">
+          <a class="logo" href="/cabinet">Поздравляем</a>
+          <nav class="side-nav">
+            <a href="/cabinet" aria-current={Astro.url.pathname === '/cabinet' ? 'page' : undefined}>Страницы</a>
+            <a href="/cabinet/new">Создать</a>
+          </nav>
+          <div class="side-foot">
+            <span class="user-name">{user.name}</span>
+            <LogoutButton client:load />
+          </div>
+        </aside>
+        <div class="app-main">
+          <slot />
+        </div>
+      </div>
+    ) : (
       <>
         <Header />
         <slot />
-        <footer class="site-footer">Поздравляем! · одна ссылка вместо десятка чатов</footer>
+        <footer class="site-footer">Поздравляем · одна ссылка вместо десятка чатов</footer>
       </>
     )}
   </body>

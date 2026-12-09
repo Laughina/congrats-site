@@ -9,6 +9,10 @@ export default defineConfig({
   output: 'server',
   // Панель отладки Astro на защите только мешает показу.
   devToolbar: { enabled: false },
+  prefetch: {
+    defaultStrategy: 'hover',
+    prefetchAll: true,
+  },
   adapter: node({ mode: 'standalone' }),
   integrations: [react()],
   vite: {
