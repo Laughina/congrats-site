@@ -1,0 +1,186 @@
+import { expect, test, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import sharp from 'sharp';
+
+const DEMO_EMAIL = 'organizer@example.com';
+const DEMO_PASSWORD = 'Demo12345';
+
+test('сценарий защиты: черновик, публикация, модерация, снятие', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const cover = await writeCover();
+  const ownerContext = await browser.newContext();
+  const owner = await ownerContext.newPage();
+  const guestContext = await browser.newContext();
+  const guest = await guestContext.newPage();
+
+  await login(owner, DEMO_EMAIL, DEMO_PASSWORD);
+  await owner.getByRole('link', { name: 'Новая страница' }).click();
+  await owner.locator('[data-hydrated="yes"]').waitFor();
+  await owner.locator('input[value="jubilee"]').evaluate((node) => (node as HTMLInputElement).click());
+  await expect(owner.locator('input[value="jubilee"]')).toBeChecked();
+  await owner.getByLabel('Имя получателя').fill('Елена Тестова');
+  await owner.getByLabel('Заголовок').fill('С юбилеем, проверка');
+  await owner.getByLabel('Текст поздравления').fill('Пусть этот день будет тёплым.');
+  await owner.getByLabel('Обложка').setInputFiles(cover);
+  await expect(owner.getByAltText('Предпросмотр обложки')).toBeVisible();
+
+  await owner.getByRole('button', { name: 'Сохранить черновик' }).click();
+  await owner.waitForURL(/\/cabinet\/[a-f0-9]+/);
+  await expect(owner.getByLabel('Заголовок')).toHaveValue('С юбилеем, проверка');
+  await owner.reload();
+  await expect(owner.getByLabel('Имя получателя')).toHaveValue('Елена Тестова');
+  await expect(owner.getByLabel('Текст поздравления')).toHaveValue('Пусть этот день будет тёплым.');
+  await expect(owner.getByAltText('Предпросмотр обложки')).toBeVisible();
+
+  const link = await owner.getByTestId('public-link').inputValue();
+  const draft = await guest.goto(link);
+  expect(draft?.status()).toBe(404);
+  await expect(guest.getByRole('heading', { name: 'Страница не найдена' })).toBeVisible();
+
+  await owner.getByRole('button', { name: 'Опубликовать' }).click();
+  await expect(owner.getByTestId('page-status')).toHaveText('Опубликована');
+
+  const opened = await guest.goto(link);
+  expect(opened?.status()).toBe(200);
+  await expect(guest.getByRole('heading', { name: 'С юбилеем, проверка' })).toBeVisible();
+  await expect(guest.getByText('Пусть этот день будет тёплым.')).toBeVisible();
+
+  await leaveWish(guest, 'Ольга', 'Счастья и ясного неба');
+  await leaveWish(guest, 'Игорь', 'Это пожелание нужно скрыть');
+  await guest.reload();
+  await expect(guest.locator('main').getByText('Счастья и ясного неба')).toHaveCount(0);
+  await expect(guest.locator('main').getByText('Это пожелание нужно скрыть')).toHaveCount(0);
+
+  await owner.getByRole('link', { name: /Пожелания/ }).click();
+  await owner.locator('[data-hydrated="yes"]').waitFor();
+  await expect(owner.locator('main').getByRole('article').filter({ hasText: 'Счастья и ясного неба' })).toBeVisible();
+  await expect(owner.locator('main').getByRole('article').filter({ hasText: 'Это пожелание нужно скрыть' })).toBeVisible();
+  await expect(owner.locator('main').getByText('На модерации').first()).toBeVisible();
+
+  await owner
+    .getByRole('article')
+    .filter({ hasText: 'Счастья и ясного неба' })
+    .getByRole('button', { name: 'Одобрить' })
+    .click();
+  await owner
+    .getByRole('article')
+    .filter({ hasText: 'Это пожелание нужно скрыть' })
+    .getByRole('button', { name: 'Отклонить' })
+    .click();
+
+  await guest.reload();
+  await expect(guest.locator('main').getByText('Счастья и ясного неба')).toBeVisible();
+  await expect(guest.locator('main').getByText('Это пожелание нужно скрыть')).toHaveCount(0);
+
+  await owner.getByRole('link', { name: /К редактору/ }).click();
+  await owner.getByRole('button', { name: 'Снять с публикации' }).click();
+  await expect(owner.getByTestId('page-status')).toHaveText('Снята с публикации');
+
+  const closed = await guest.reload();
+  expect(closed?.status()).toBe(404);
+
+  await owner.getByRole('link', { name: /Пожелания/ }).click();
+  await owner.locator('[data-hydrated="yes"]').waitFor();
+  await owner.getByRole('button', { name: 'Все' }).click();
+  await expect(owner.locator('main').getByRole('article').filter({ hasText: 'Счастья и ясного неба' })).toBeVisible();
+  await expect(owner.locator('main').getByRole('article').filter({ hasText: 'Это пожелание нужно скрыть' })).toBeVisible();
+
+  await ownerContext.close();
+  await guestContext.close();
+});
+
+test('плохой файл не стирает введённый текст', async ({ page }) => {
+  await login(page, DEMO_EMAIL, DEMO_PASSWORD);
+  await page.getByRole('link', { name: 'Новая страница' }).click();
+  await page.locator('[data-hydrated="yes"]').waitFor();
+  await page.locator('input[value="birthday"]').evaluate((node) => (node as HTMLInputElement).click());
+  await expect(page.locator('input[value="birthday"]')).toBeChecked();
+  await page.getByLabel('Имя получателя').fill('Артём');
+  await page.getByLabel('Заголовок').fill('Текст должен остаться');
+  await page.getByLabel('Текст поздравления').fill('Этот абзац нельзя потерять.');
+  await page.getByLabel('Обложка').setInputFiles(path.join(process.cwd(), 'tests/fixtures/not-image.txt'));
+  await expect(page.getByTestId('form-error')).toContainText(/JPEG, PNG или WebP/);
+  await expect(page.getByLabel('Заголовок')).toHaveValue('Текст должен остаться');
+  await expect(page.getByLabel('Текст поздравления')).toHaveValue('Этот абзац нельзя потерять.');
+});
+
+test('чужой организатор не открывает чужую страницу', async ({ browser }) => {
+  const ownerContext = await browser.newContext();
+  const owner = await ownerContext.newPage();
+  await login(owner, DEMO_EMAIL, DEMO_PASSWORD);
+  const id = await owner.evaluate(async () => {
+    const form = new FormData();
+    form.set('occasion', 'birthday');
+    form.set('recipientName', 'Секрет');
+    form.set('title', 'Чужая страница');
+    form.set('greeting', 'Только для владельца');
+    const response = await fetch('/api/pages', { method: 'POST', body: form });
+    const data = (await response.json()) as { page: { id: string } };
+    return data.page.id;
+  });
+
+  const otherContext = await browser.newContext();
+  const other = await otherContext.newPage();
+  const email = `guest${Date.now()}@example.com`;
+  await other.goto('/register');
+  await other.locator('form[data-hydrated="yes"]').waitFor();
+  await other.getByLabel('Имя').fill('Чужой');
+  await other.getByLabel('Email').fill(email);
+  await other.getByLabel('Пароль').fill('Demo12345');
+  await other.getByRole('button', { name: 'Создать аккаунт' }).click();
+  await other.waitForURL(/\/cabinet\/?$/);
+
+  const response = await other.goto(`/cabinet/${id}`);
+  expect(response?.status()).toBe(403);
+  await expect(other.getByRole('heading', { name: 'Нет доступа' })).toBeVisible();
+  await ownerContext.close();
+  await otherContext.close();
+});
+
+test('на узком экране страница не разъезжается и прячет непроверенные пожелания', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  await login(page, DEMO_EMAIL, DEMO_PASSWORD);
+  const card = page.locator('article.card', { hasText: 'Елена Викторовна' });
+  const href = await card.getByRole('link', { name: 'Открыть' }).getAttribute('href');
+  expect(href).toBeTruthy();
+  await page.goto(href!);
+  await expect(page.locator('main').getByText(/пусть рядом будут любимые люди/i)).toBeVisible();
+  await expect(page.locator('main').getByText('Крепкого здоровья')).toHaveCount(0);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
+  await context.close();
+});
+
+async function login(page: Page, email: string, password: string) {
+  await page.goto('/login');
+  await page.locator('form[data-hydrated="yes"]').waitFor();
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Пароль').fill(password);
+  await page.getByRole('button', { name: 'Войти' }).click();
+  await page.waitForURL(/\/cabinet\/?$/, { timeout: 40_000 });
+}
+
+async function leaveWish(page: Page, name: string, text: string) {
+  await page.locator('#wish-form[data-hydrated="yes"]').waitFor();
+  await page.getByLabel('Ваше имя').fill(name);
+  await page.getByLabel('Текст пожелания').fill(text);
+  await page.getByRole('button', { name: 'Отправить пожелание' }).click();
+  await expect(page.getByTestId('wish-success')).toContainText(/ожидает проверки/i);
+  await page.getByRole('button', { name: 'Отправить ещё одно' }).click();
+}
+
+async function writeCover(): Promise<string> {
+  const file = path.join(os.tmpdir(), `congrats-cover-${process.pid}.jpg`);
+  const buffer = await sharp({
+    create: { width: 1200, height: 675, channels: 3, background: { r: 74, g: 28, b: 40 } },
+  })
+    .jpeg()
+    .toBuffer();
+  fs.writeFileSync(file, buffer);
+  return file;
+}
