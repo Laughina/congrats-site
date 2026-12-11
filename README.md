@@ -92,22 +92,6 @@ npm run test:e2e
 
 `npm run test:e2e` — Playwright: тот же сценарий защиты в браузере, плюс чужая страница, узкий экран и проверка, что кнопки не перезагружают документ. Для браузерных тестов сервер сам вызывает `seed:full`, чтобы была готовая страница. Браузер ставится один раз: `npx playwright install chromium`.
 
-## Как выглядит
-
-![Главная](docs/screenshots/01-home-desktop.png)
-
-![Кабинет](docs/screenshots/03-cabinet-desktop.png)
-
-![Редактор](docs/screenshots/04-editor-desktop.png)
-
-![Страница гостя](docs/screenshots/05-public-desktop.png)
-
-![Очередь модерации](docs/screenshots/07-moderation-desktop.png)
-
-![Телефон](docs/screenshots/10-public-mobile.png)
-
-Снимки кабинета и редактора сняты после `npm run seed:full`. На защите пример не обязателен.
-
 ## Как устроен код
 
 ```
