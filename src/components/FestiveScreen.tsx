@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { OccasionId } from '../shared/occasions';
 import type { WishDto } from '../shared/types';
@@ -116,14 +117,28 @@ export default function FestiveScreen({
       <div className="festive-bottom">
         <span>{wishes.length > 0 ? `${index + 1} из ${wishes.length}` : 'Пока пусто'}</span>
         <div className="inline">
-          <button className="btn" type="button" onClick={() => setIndex((current) => (wishes.length === 0 ? 0 : (current - 1 + wishes.length) % wishes.length))}>
-            Назад
+          <button
+            className="btn festive-arrow"
+            type="button"
+            aria-label="Предыдущее пожелание"
+            title="Предыдущее пожелание"
+            disabled={closed || wishes.length < 2}
+            onClick={() => setIndex((current) => (current - 1 + wishes.length) % wishes.length)}
+          >
+            <ChevronLeft size={20} aria-hidden="true" />
           </button>
           <button className="btn" type="button" onClick={() => setPaused((value) => !value)}>
             {paused ? 'Продолжить' : 'Пауза'}
           </button>
-          <button className="btn" type="button" onClick={() => setIndex((current) => (wishes.length === 0 ? 0 : (current + 1) % wishes.length))}>
-            Дальше
+          <button
+            className="btn festive-arrow"
+            type="button"
+            aria-label="Следующее пожелание"
+            title="Следующее пожелание"
+            disabled={closed || wishes.length < 2}
+            onClick={() => setIndex((current) => (current + 1) % wishes.length)}
+          >
+            <ChevronRight size={20} aria-hidden="true" />
           </button>
           <button className="btn" type="button" onClick={() => void toggleFullscreen()}>
             На весь экран

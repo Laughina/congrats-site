@@ -144,6 +144,7 @@ test('на узком экране страница не разъезжаетс�
   const page = await context.newPage();
   await login(page, DEMO_EMAIL, DEMO_PASSWORD);
   const card = page.locator('article.card', { hasText: 'Елена Викторовна' });
+  const screen = await card.getByRole('link', { name: 'Праздничный экран' }).getAttribute('href');
   const href = await card.getByRole('link', { name: 'Открыть' }).getAttribute('href');
   expect(href).toBeTruthy();
   await page.goto(href!);
@@ -153,6 +154,11 @@ test('на узком экране страница не разъезжаетс�
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(1);
+  await page.goto(screen!);
+  const next = page.getByRole('button', { name: 'Следующее пожелание' });
+  await expect(next).toBeDisabled();
+  await expect(next).toHaveCSS('width', '44px');
+  await expect(page.getByRole('button', { name: 'Предыдущее пожелание' })).toBeVisible();
   await context.close();
 });
 
