@@ -1,6 +1,7 @@
 ---
 import { ClientRouter } from 'astro:transitions';
 import '../styles/global.css';
+import { Plus, PanelsTopLeft } from 'lucide-react';
 import Header from './Header.astro';
 import LogoutButton from './LogoutButton';
 
@@ -37,8 +38,12 @@ const cabinet = Astro.url.pathname.startsWith('/cabinet');
         <aside class="sidebar">
           <a class="logo" href="/cabinet">Поздравляем</a>
           <nav class="side-nav">
-            <a href="/cabinet" aria-current={Astro.url.pathname === '/cabinet' ? 'page' : undefined}>Страницы</a>
-            <a href="/cabinet/new">Создать</a>
+            <a href="/cabinet" aria-current={Astro.url.pathname === '/cabinet' ? 'page' : undefined} title="Страницы">
+              <PanelsTopLeft size={19} aria-hidden="true" /><span>Страницы</span>
+            </a>
+            <a href="/cabinet/new" aria-current={Astro.url.pathname === '/cabinet/new' ? 'page' : undefined} title="Создать">
+              <Plus size={20} aria-hidden="true" /><span>Создать</span>
+            </a>
           </nav>
           <div class="side-foot">
             <span class="user-name">{user.name}</span>

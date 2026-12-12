@@ -1,23 +1,24 @@
 ---
+import { LogIn, UserPlus, LogOut, PanelsTopLeft } from 'lucide-react';
 const user = Astro.locals.user;
 const home = user ? '/cabinet' : '/';
 ---
 
 <header class="site-header">
   <a class="logo" href={home}>Поздравляем!</a>
-  <nav class="nav">
+  <nav class="nav" aria-label="Меню организатора">
     {user ? (
       <>
         <span class="user-name">{user.name}</span>
-        <a href="/cabinet">Кабинет</a>
+        <a href="/cabinet" title="Кабинет"><PanelsTopLeft size={20} aria-hidden="true" /><span>Кабинет</span></a>
         <form method="post" action="/api/auth/logout">
-          <button class="btn btn-ghost" type="submit">Выйти</button>
+          <button class="btn btn-ghost" type="submit" title="Выйти"><LogOut size={19} aria-hidden="true" /><span>Выйти</span></button>
         </form>
       </>
     ) : (
       <>
-        <a href="/login">Войти</a>
-        <a class="btn btn-primary" href="/register">Регистрация</a>
+        <a href="/login" title="Войти"><LogIn size={19} aria-hidden="true" /><span>Войти</span></a>
+        <a class="btn btn-primary" href="/register" title="Регистрация"><UserPlus size={19} aria-hidden="true" /><span>Регистрация</span></a>
       </>
     )}
   </nav>

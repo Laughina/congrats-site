@@ -20,6 +20,7 @@ function run(command, args) {
   });
 }
 
+fs.writeFileSync(dbFile, '');
 await run('npx', ['prisma', 'migrate', 'deploy']);
 await run('npx', ['tsx', 'prisma/seed.ts', '--full']);
 

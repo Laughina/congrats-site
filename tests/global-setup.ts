@@ -13,6 +13,7 @@ export default function setup() {
     fs.rmSync(dbFile + suffix, { force: true });
   }
 
+  fs.writeFileSync(dbFile, '');
   execSync('npx prisma migrate deploy', {
     stdio: 'inherit',
     env: { ...process.env, DATABASE_URL: testDbUrl },

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { OCCASIONS } from '../shared/occasions';
 import { PAGE_STATUS_LABEL, type PageStatus } from '../shared/labels';
 import type { PageDto } from '../shared/types';
@@ -31,15 +31,21 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
   const [screenLink, setScreenLink] = useState(screenUrl);
   const hydrated = useHydrated();
 
+  useEffect(() => {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
   function remember(saved: PageDto) {
     setPage(saved);
     const origin = window.location.origin;
     setLink(`${origin}${saved.publicPath}`);
     setScreenLink(`${origin}${saved.screenPath}`);
-    if (saved.coverUrl) setPreview(saved.coverUrl);
     const next = `/cabinet/${saved.id}`;
     if (window.location.pathname !== next) {
-      window.history.pushState({}, '', next);
+      window.history.replaceState(window.history.state, '', next);
     }
   }
 
@@ -54,7 +60,7 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
     }
     setError(null);
     setFile(next);
-    setPreview(URL.createObjectURL(next));
+    setNotice(null);
   }
 
   async function save(): Promise<PageDto | null> {
@@ -77,55 +83,58 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
     }
     setError(null);
     setFile(null);
+    setPreview(data.page.coverUrl);
     return data.page;
   }
 
-  async function onDraft(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
+    const publish = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'publish';
     setPending(true);
+    setNotice(null);
+    setError(null);
+    let saved: PageDto | null = null;
     try {
-      const saved = await save();
+      saved = await save();
       if (!saved) return;
       remember(saved);
-      setNotice('Черновик сохранён. Обновите страницу — текст и обложка на месте.');
+      if (!publish) {
+        setNotice(saved.status === 'published' ? 'Изменения уже видны гостям.' : 'Изменения сохранены.');
+        return;
+      }
+      await changePublication(saved, 'publish');
+    } catch {
+      setError(saved
+        ? 'Изменения сохранены. Обновите страницу, чтобы проверить статус публикации.'
+        : 'Не удалось проверить сохранение. Проверьте соединение и повторите попытку.');
     } finally {
       setPending(false);
     }
   }
 
-  async function onPublish() {
-    setPending(true);
-    try {
-      const saved = await save();
-      if (!saved) return;
-      const response = await fetch(`/api/pages/${saved.id}/publish`, { method: 'POST' });
-      const data = (await response.json()) as SaveResponse;
-      if (!response.ok || !data.page) {
-        remember(saved);
-        setError(data.error ?? 'Не удалось опубликовать.');
-        setNotice(null);
-        return;
-      }
-      remember(data.page);
-      setNotice('Страница опубликована. Ссылку можно отправить гостям и получателю.');
-    } finally {
-      setPending(false);
+  async function changePublication(saved: PageDto, action: 'publish' | 'unpublish') {
+    const response = await fetch(`/api/pages/${saved.id}/${action}`, { method: 'POST' });
+    const data = (await response.json()) as SaveResponse;
+    if (!response.ok || !data.page) {
+      setError(data.error ?? 'Не удалось изменить статус публикации.');
+      return;
     }
+    remember(data.page);
+    setNotice(action === 'publish'
+      ? 'Страница опубликована. Теперь можно отправить ссылку гостям.'
+      : 'Страница снята с публикации. Пожелания сохранены.');
   }
 
   async function onUnpublish() {
-    if (!page) return;
+    if (!page || pending) return;
     setPending(true);
     setError(null);
+    setNotice(null);
     try {
-      const response = await fetch(`/api/pages/${page.id}/unpublish`, { method: 'POST' });
-      const data = (await response.json()) as SaveResponse;
-      if (!response.ok || !data.page) {
-        setError(data.error ?? 'Не удалось снять страницу с публикации.');
-        return;
-      }
-      remember(data.page);
-      setNotice('Страница снята с публикации. Ссылка больше не открывается, текст и пожелания сохранены.');
+      await changePublication(page, 'unpublish');
+    } catch {
+      setError('Не удалось проверить статус публикации. Проверьте соединение.');
     } finally {
       setPending(false);
     }
@@ -140,113 +149,117 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
         : 'Адрес уже есть, но до публикации страница по нему не откроется.';
 
   return (
-    <div className="editor-layout" data-hydrated={hydrated ? 'yes' : 'no'}>
+    <div id="editor" className="editor-layout" data-hydrated={hydrated ? 'yes' : 'no'}>
       {pending && <div className="progress" aria-hidden="true" />}
-      <form className="form" onSubmit={onDraft}>
-        {notice && <p className="notice">{notice}</p>}
-        {error && (
-          <p className="alert" role="alert" data-testid="form-error">
-            {error}
-          </p>
-        )}
-
-        <div className="field">
-          <span className="label">Повод</span>
-          <div className="occasions">
-            {OCCASIONS.map((item) => (
-              <label className="occasion" key={item.id} data-occasion={item.id}>
-                <input
-                  type="radio"
-                  name="occasion"
-                  value={item.id}
-                  checked={occasion === item.id}
-                  required
-                  onChange={() => setOccasion(item.id)}
-                />
-                <strong>{item.label}</strong>
-                <small>{item.hint}</small>
-              </label>
-            ))}
-          </div>
+      <form className="form" onSubmit={submit}>
+        <div className="editor-head">
+          <h1>{page?.title || 'Новое поздравление'}</h1>
+          <a className="back preview-link" href="#preview">Предпросмотр ↓</a>
         </div>
-
-        <label className="field">
-          <span>Имя получателя</span>
-          <input
-            id="recipientName"
-            name="recipientName"
-            value={recipientName}
-            onChange={(event) => setRecipientName(event.target.value)}
-            maxLength={60}
-            required
-          />
-        </label>
-
-        <label className="field">
-          <span>Заголовок</span>
-          <input
-            id="title"
-            name="title"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            maxLength={120}
-            required
-          />
-        </label>
-
-        <label className="field">
-          <span>Текст поздравления</span>
-          <textarea
-            id="greeting"
-            name="greeting"
-            value={greeting}
-            onChange={(event) => setGreeting(event.target.value)}
-            maxLength={4000}
-            required
-          />
-        </label>
-
-        <div className="field">
-          <span className="label" id="cover-label">
-            Обложка
-          </span>
-          <div className="cover-box">
-            {preview ? (
-              <img src={preview} alt="Предпросмотр обложки" />
-            ) : (
-              <div className="cover-empty">Файл ещё не выбран. Подойдут JPEG, PNG и WebP до 5 МБ.</div>
-            )}
-            <div className="cover-tools">
-              <label className="btn btn-ghost">
-                {preview ? 'Заменить обложку' : 'Выбрать обложку'}
-                <input
-                  id="cover"
-                  className="file-input"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-                  aria-labelledby="cover-label"
-                  onChange={(event) => {
-                    const next = event.target.files?.[0] ?? null;
-                    event.target.value = '';
-                    onCover(next);
-                  }}
-                />
-              </label>
-              <span className="muted">Сервер уменьшит файл и сохранит WebP для телефона.</span>
+        <fieldset className="form" disabled={pending}>
+          <div className="field">
+            <span className="label">Повод</span>
+            <div className="occasions">
+              {OCCASIONS.map((item) => (
+                <label className="occasion" key={item.id} data-occasion={item.id}>
+                  <input
+                    type="radio"
+                    name="occasion"
+                    value={item.id}
+                    checked={occasion === item.id}
+                    required
+                    onChange={() => setOccasion(item.id)}
+                  />
+                  <strong>{item.label}</strong>
+                  <small>{item.hint}</small>
+                </label>
+              ))}
             </div>
           </div>
-        </div>
 
-        <div className="inline">
-          <button className="btn btn-ghost" type="submit" disabled={pending}>
-            {pending ? 'Сохраняем…' : 'Сохранить черновик'}
+          <label className="field">
+            <span>Имя получателя</span>
+            <input
+              id="recipientName"
+              name="recipientName"
+              value={recipientName}
+              onChange={(event) => setRecipientName(event.target.value)}
+              maxLength={60}
+              required
+            />
+          </label>
+
+          <label className="field">
+            <span>Заголовок</span>
+            <input
+              id="title"
+              name="title"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              maxLength={120}
+              required
+            />
+          </label>
+
+          <label className="field">
+            <span>Текст поздравления</span>
+            <textarea
+              id="greeting"
+              name="greeting"
+              value={greeting}
+              onChange={(event) => setGreeting(event.target.value)}
+              maxLength={4000}
+              required
+            />
+            <small className="counter" aria-hidden="true">{greeting.length} / 4000</small>
+          </label>
+
+          <div className="field">
+            <span className="label" id="cover-label">
+              Обложка
+            </span>
+            <div className="cover-box">
+              {preview ? (
+                <img src={preview} alt="Предпросмотр обложки" />
+              ) : (
+                <div className="cover-empty">Файл ещё не выбран. Подойдут JPEG, PNG и WebP до 5 МБ.</div>
+              )}
+              <div className="cover-tools">
+                <label className="btn btn-ghost">
+                  {preview ? 'Заменить обложку' : 'Выбрать обложку'}
+                  <input
+                    id="cover"
+                    className="file-input"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                    aria-labelledby="cover-label"
+                    onChange={(event) => {
+                      const next = event.target.files?.[0] ?? null;
+                      event.target.value = '';
+                      onCover(next);
+                    }}
+                  />
+                </label>
+                <span className="muted">{preview ? 'JPEG, PNG или WebP до 5 МБ' : 'Для публикации нужна обложка.'}</span>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+
+        {status === 'published' && <p className="muted">После сохранения гости сразу увидят изменения.</p>}
+        {notice && <p className="notice" role="status">{notice}</p>}
+        {error && <p className="alert" role="alert" data-testid="form-error">{error}</p>}
+        <div className="inline editor-actions">
+          <button className={status === 'published' ? 'btn btn-accent' : 'btn btn-ghost'} type="submit" disabled={pending}>
+            {pending ? 'Сохраняем…' : status === 'draft' ? 'Сохранить черновик' : 'Сохранить изменения'}
           </button>
-          <button className="btn btn-accent" type="button" onClick={onPublish} disabled={pending}>
-            {status === 'unpublished' ? 'Опубликовать снова' : 'Опубликовать'}
-          </button>
-          {status === 'published' && (
+          {status === 'published' ? (
             <button className="btn btn-danger" type="button" onClick={onUnpublish} disabled={pending}>
               Снять с публикации
+            </button>
+          ) : (
+            <button className="btn btn-accent" type="submit" value="publish" disabled={pending}>
+              {status === 'unpublished' ? 'Опубликовать снова' : 'Опубликовать'}
             </button>
           )}
         </div>
@@ -261,7 +274,7 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
         )}
 
         {link && (
-          <section className="panel" style={{ padding: 16 }}>
+          <section className="panel share-panel">
             <p className="eyebrow">Ссылка</p>
             <p data-testid="page-status" style={{ marginTop: 0 }}>
               {PAGE_STATUS_LABEL[status]}
@@ -269,7 +282,10 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
             <p className="muted">{linkNote}</p>
             <p className="share-url">{link}</p>
             <input className="file-input" data-testid="public-link" readOnly value={link} aria-label="Публичная ссылка" />
-            <CopyButton url={link} />
+            <div className="inline">
+              <CopyButton url={link} />
+              {status === 'published' && <a className="back" href={link} target="_blank" rel="noreferrer">Открыть страницу ↗</a>}
+            </div>
             {screenLink && status === 'published' && (
               <p>
                 <a href={screenLink}>Открыть праздничный экран</a>
@@ -281,7 +297,7 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
         {link && status === 'published' && <QrCard url={link} />}
       </form>
 
-      <aside className={`preview panel public`} data-occasion={occasion || 'celebration'}>
+      <aside id="preview" className={`preview panel public`} data-occasion={occasion || 'celebration'}>
         <div className="hero-cover" style={{ minHeight: 180, borderRadius: 0 }}>
           {preview && <img src={preview} alt="" />}
           <div className="veil" />
@@ -296,6 +312,7 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
           <p style={{ whiteSpace: 'pre-wrap', marginBottom: 0 }}>
             {greeting || 'Текст поздравления появится здесь, пока вы его печатаете.'}
           </p>
+          <a className="back preview-link" href="#editor">К редактору ↑</a>
         </div>
       </aside>
     </div>

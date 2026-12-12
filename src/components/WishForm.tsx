@@ -45,7 +45,7 @@ export default function WishForm({ slug }: Props) {
 
   if (done) {
     return (
-      <div className="panel" id="wish-form" style={{ padding: 20 }} data-testid="wish-success">
+      <div className="panel" id="wish-form" style={{ padding: 20 }} data-testid="wish-success" role="status">
         <p className="eyebrow">Отправлено</p>
         <h2 className="serif" style={{ margin: '0 0 8px', fontSize: '2.2rem' }}>
           Пожелание ожидает проверки
@@ -71,6 +71,7 @@ export default function WishForm({ slug }: Props) {
       <label className="field">
         <span>Ваше имя</span>
         <input
+          autoComplete="name"
           id="authorName"
           name="authorName"
           value={authorName}
@@ -89,6 +90,7 @@ export default function WishForm({ slug }: Props) {
           maxLength={1000}
           required
         />
+        <small className="counter" aria-hidden="true">{text.length} / 1000</small>
       </label>
       {error && (
         <p className="alert" role="alert">

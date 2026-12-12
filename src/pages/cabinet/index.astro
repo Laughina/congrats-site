@@ -42,7 +42,6 @@ function badge(status: string) {
             <article class="card">
               <div class="meta-row">
                 <span class={badge(page.status)}>{PAGE_STATUS_LABEL[page.status]}</span>
-                {page.pendingCount > 0 && <span class="count" title="Ожидают проверки">{page.pendingCount}</span>}
               </div>
               <h2>{page.title}</h2>
               <p class="muted" style="margin:0;">Для {page.recipientName}</p>
@@ -54,7 +53,7 @@ function badge(status: string) {
                 </a>
               </div>
               {page.status === 'published' && (
-                <div>
+                <div class="card-share">
                   <p class="share-url">{publicUrl}</p>
                   <CopyButton client:load url={publicUrl} />
                   <div class="card-actions" style="margin-top:8px;">

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useHydrated } from './useHydrated';
 import { formatWhen } from '../shared/format';
 import type { WishStatus } from '../shared/labels';
@@ -21,19 +21,17 @@ export default function ModerationList({ initialWishes }: Props) {
   const [wishes, setWishes] = useState(initialWishes);
   const [filter, setFilter] = useState<Filter>('pending');
   const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [pendingIds, setPendingIds] = useState<string[]>([]);
+  const [query, setQuery] = useState('');
   const hydrated = useHydrated();
-
-  const visible = useMemo(
-    () => wishes.filter((wish) => filter === 'all' || wish.status === filter),
-    [wishes, filter],
+  const search = query.trim().toLocaleLowerCase('ru');
+  const matches = wishes.filter((wish) =>
+    `${wish.authorName} ${wish.text}`.toLocaleLowerCase('ru').includes(search),
   );
+  const visible = matches.filter((wish) => filter === 'all' || wish.status === filter);
 
   async function decide(id: string, status: Extract<WishStatus, 'approved' | 'rejected'>) {
-    const snapshot = wishes;
-    const statusLabel = status === 'approved' ? 'Одобрено' : 'Отклонено';
-    setWishes((current) => current.map((wish) => (wish.id === id ? { ...wish, status, statusLabel } : wish)));
-    setBusyId(id);
+    setPendingIds((current) => [...current, id]);
     setError(null);
     try {
       const response = await fetch(`/api/wishes/${id}/status`, {
@@ -43,28 +41,28 @@ export default function ModerationList({ initialWishes }: Props) {
       });
       const data = (await response.json()) as { wish?: WishDto; error?: string };
       if (!response.ok || !data.wish) {
-        setWishes(snapshot);
         setError(data.error ?? 'Не удалось изменить статус.');
         return;
       }
       setWishes((current) => current.map((wish) => (wish.id === id ? data.wish! : wish)));
     } catch {
-      setWishes(snapshot);
       setError('Нет связи с сервером.');
     } finally {
-      setBusyId(null);
+      setPendingIds((current) => current.filter((value) => value !== id));
     }
   }
 
   const counts = {
-    pending: wishes.filter((wish) => wish.status === 'pending').length,
-    approved: wishes.filter((wish) => wish.status === 'approved').length,
-    rejected: wishes.filter((wish) => wish.status === 'rejected').length,
+    pending: matches.filter((wish) => wish.status === 'pending').length,
+    approved: matches.filter((wish) => wish.status === 'approved').length,
+    rejected: matches.filter((wish) => wish.status === 'rejected').length,
   };
 
   return (
     <div data-hydrated={hydrated ? 'yes' : 'no'}>
-      <div className="filters" role="tablist" aria-label="Фильтр пожеланий">
+      <input type="search" aria-label="Поиск по пожеланиям" placeholder="Имя гостя или текст пожелания"
+        value={query} onChange={(event) => setQuery(event.target.value)} />
+      <div className="filters" role="group" aria-label="Фильтр пожеланий">
         {FILTERS.map((item) => (
           <button
             key={item.id}
@@ -85,7 +83,8 @@ export default function ModerationList({ initialWishes }: Props) {
       )}
       {visible.length === 0 ? (
         <div className="panel empty">
-          <p>В этой группе пока пусто.</p>
+          <p>{search ? 'В этой группе совпадений нет.' : 'В этой группе пока пусто.'}</p>
+          {search && <button className="btn btn-ghost" onClick={() => setQuery('')}>Сбросить поиск</button>}
         </div>
       ) : (
         <div className="wish-list">
@@ -102,7 +101,7 @@ export default function ModerationList({ initialWishes }: Props) {
                   <button
                     className="btn btn-accent"
                     type="button"
-                    disabled={busyId === wish.id}
+                    disabled={pendingIds.includes(wish.id)}
                     onClick={() => decide(wish.id, 'approved')}
                   >
                     Одобрить
@@ -112,7 +111,7 @@ export default function ModerationList({ initialWishes }: Props) {
                   <button
                     className="btn btn-danger"
                     type="button"
-                    disabled={busyId === wish.id}
+                    disabled={pendingIds.includes(wish.id)}
                     onClick={() => decide(wish.id, 'rejected')}
                   >
                     Отклонить

@@ -28,7 +28,7 @@ try {
 }
 
 const noticeParam = Astro.url.searchParams.get('saved')
-  ? 'Черновик сохранён. Обновите страницу — данные на месте.'
+  ? 'Изменения сохранены.'
   : Astro.url.searchParams.get('published')
     ? 'Страница опубликована. Ссылку можно отправить гостям и получателю.'
     : Astro.url.searchParams.get('error');
@@ -52,21 +52,7 @@ const screenUrl = page ? new URL(page.screenPath, Astro.url).href : null;
       </section>
     )}
     {page && publicUrl && screenUrl && (
-      <>
-        <div class="page-head">
-          <div>
-            <p class="eyebrow">Редактор</p>
-            <h1>{page.title}</h1>
-          </div>
-        </div>
-        <Editor
-          client:load
-          page={page}
-          publicUrl={publicUrl}
-          screenUrl={screenUrl}
-          initialNotice={noticeParam}
-        />
-      </>
+      <Editor client:load page={page} publicUrl={publicUrl} screenUrl={screenUrl} initialNotice={noticeParam} />
     )}
   </main>
 </Layout>

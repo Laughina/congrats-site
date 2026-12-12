@@ -45,7 +45,10 @@ try {
         <p>{page.greeting}</p>
       </article>
 
-      <h2 class="section-title serif">Пожелания</h2>
+      <div class="wish-heading">
+        <h2 class="section-title serif">Пожелания</h2>
+        <a class="btn btn-accent" href="#wish-form">Написать пожелание</a>
+      </div>
       {page.wishes.length === 0 ? (
         <p class="muted">Пока нет одобренных пожеланий. Если вы только что отправили своё — оно ждёт проверки.</p>
       ) : (
@@ -59,7 +62,6 @@ try {
         </div>
       )}
 
-      <h2 class="section-title serif">Написать</h2>
       <WishForm client:load slug={page.slug} />
     </main>
   </Layout>

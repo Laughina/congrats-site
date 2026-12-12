@@ -42,6 +42,9 @@ test('сценарий защиты: черновик, публикация, м�
   await owner.getByRole('button', { name: 'Опубликовать' }).click();
   await expect(owner.getByTestId('page-status')).toHaveText('Опубликована');
 
+  await expect(owner.getByRole('button', { name: 'Сохранить изменения' })).toBeVisible();
+  await expect(owner.getByRole('button', { name: 'Сохранить черновик' })).toHaveCount(0);
+
   const opened = await guest.goto(link);
   expect(opened?.status()).toBe(200);
   await expect(guest.getByRole('heading', { name: 'С юбилеем, проверка' })).toBeVisible();
@@ -58,6 +61,11 @@ test('сценарий защиты: черновик, публикация, м�
   await expect(owner.locator('main').getByRole('article').filter({ hasText: 'Счастья и ясного неба' })).toBeVisible();
   await expect(owner.locator('main').getByRole('article').filter({ hasText: 'Это пожелание нужно скрыть' })).toBeVisible();
   await expect(owner.locator('main').getByText('На модерации').first()).toBeVisible();
+  const search = owner.getByRole('searchbox', { name: 'Поиск по пожеланиям' });
+  await search.fill('ЯСНОГО НЕБА');
+  await expect(owner.getByRole('article')).toHaveCount(1);
+  await expect(owner.getByRole('article')).toContainText('Счастья и ясного неба');
+  await search.clear();
 
   await owner
     .getByRole('article')
@@ -147,6 +155,11 @@ test('на узком экране страница не разъезжаетс�
   const screen = await card.getByRole('link', { name: 'Праздничный экран' }).getAttribute('href');
   const href = await card.getByRole('link', { name: 'Открыть' }).getAttribute('href');
   expect(href).toBeTruthy();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await card.getByRole('link', { name: 'Редактировать' }).click();
+  await page.locator('[data-hydrated="yes"]').waitFor();
+  expect(await page.getByLabel('Заголовок').evaluate((node) => node.clientHeight)).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.goto(href!);
   await expect(page.locator('main').getByText(/пусть рядом будут любимые люди/i)).toBeVisible();
   await expect(page.locator('main').getByText('Крепкого здоровья')).toHaveCount(0);

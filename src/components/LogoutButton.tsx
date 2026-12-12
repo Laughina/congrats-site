@@ -8,9 +8,9 @@ export default function LogoutButton() {
   }
 
   return (
-    <button className="btn btn-ghost side-logout" type="button" onClick={() => void logout()}>
+    <button className="btn btn-ghost side-logout" type="button" title="Выйти" onClick={() => void logout()}>
       <LogOut size={16} aria-hidden="true" />
-      Выйти
+      <span>Выйти</span>
     </button>
   );
 }
