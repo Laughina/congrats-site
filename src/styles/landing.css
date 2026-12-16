@@ -117,3 +117,13 @@
   .hero .btn { width: 100%; }
   .stationery-copy p { font-size: 4.8cqw; width: 90%; }
 }
+
+.stationery[data-theme="newyear"] {
+  --envelope: #123f35;
+  --paper: #fffaf0;
+}
+.stationery[data-theme="newyear"] .postcard::before,
+.stationery[data-theme="newyear"] .postcard::after {
+  background-image: url(/fir.svg);
+  width: 43%;
+}

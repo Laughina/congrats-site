@@ -236,6 +236,8 @@ test('без регистрации можно выбрать пример, оп
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/');
   await page.locator('astro-island:not([ssr])').first().waitFor();
+  await expect(page.locator('.stationery')).toHaveAttribute('data-theme', 'newyear');
+  await page.getByRole('button', { name: 'Следующий повод' }).click();
   await page.getByRole('button', { name: 'Следующий повод' }).click();
   await expect(page.getByRole('heading', { name: 'С днём свадьбы!' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
@@ -262,6 +264,7 @@ test('без регистрации можно выбрать пример, оп
   await expect(page.getByLabel('Имя получателя')).toHaveValue('Лена');
   const visitor = await browser.newPage();
   await visitor.goto(link);
+  await expect(visitor.getByText('Написать пожелание')).toHaveCount(0);
   await expect(visitor.getByText('Мои собственные слова')).toBeVisible();
   await leaveWish(visitor, 'Оля', 'Желаю добра и радости!');
   await visitor.goto(editor);

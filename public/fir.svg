@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 230">
+  <defs>
+    <g id="twig" fill="none" stroke-linecap="round">
+      <path d="M0 0Q45 7 100 0" stroke="#664531" stroke-width="3"/>
+      <path stroke="#124939" stroke-width="4" d="M4 0l32 -17M9 1l27 21M20 2l33 -22M21 2l36 21M35 3l34 -20M40 3l30 17M54 2l32 -15M52 3l35 13M69 2l30 -9M69 2l29 8M84 1l26 -1"/>
+      <path stroke="#528568" stroke-width="2.5" d="M8 1l36 -10M24 3l32 11M32 2l38 -12M50 3l32 7M65 3l28 -8"/>
+    </g>
+    <radialGradient id="ruby" cx=".3" cy=".25" r=".75">
+      <stop stop-color="#ff996d"/><stop offset=".45" stop-color="#c53936"/><stop offset="1" stop-color="#761c2c"/>
+    </radialGradient>
+  </defs>
+  <use href="#twig" transform="translate(12 13) rotate(4) scale(1.7 .85)"/>
+  <use href="#twig" transform="translate(12 6) rotate(85) scale(1.6 .8)"/>
+  <use href="#twig" transform="translate(0 6) rotate(42) scale(1.2)"/>
+  <use href="#twig" transform="translate(46 20) rotate(21) scale(.8)"/>
+  <use href="#twig" transform="translate(18 50) rotate(65) scale(.78)"/>
+  <path stroke="#bd913c" stroke-width="2" d="M102 24v35M36 80v55"/>
+  <g fill="#e1ae4c">
+    <circle cx="36" cy="137" r="12"/><rect x="96" y="52" width="12" height="10"/>
+    <path d="M204 15l4 14 13 4-13 4-4 14-4-14-13-4 13-4zM57 161l3 11 10 3-10 3-3 11-3-11-10-3 10-3z"/>
+  </g>
+  <g fill="url(#ruby)">
+    <circle cx="102" cy="79" r="21"/><circle cx="33" cy="34" r="11"/>
+    <circle cx="52" cy="29" r="9"/><circle cx="43" cy="50" r="9"/>
+  </g>
+  <path d="M82 75q20 13 40 0M83 84q19 12 38 0" fill="none" stroke="#ffe0a2" stroke-width="3"/>
+</svg>

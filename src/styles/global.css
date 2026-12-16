@@ -795,8 +795,31 @@ input, textarea { min-width: 0; }
 .occasion:has(:focus-visible), .cover-tools label:has(:focus-visible) { outline: 2px solid var(--color-pine); }
 .filters { margin: 16px 0 20px; }
 .wish .meta-row { margin-bottom: 12px; }
-.wish-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 32px 0 20px; }
-.wish-heading h2 { margin: 0; }
+.section-title.wish-heading { margin: 32px 0 20px; }
+
+body:has(.site-header) {
+  background:
+    radial-gradient(circle, #fff 1.5px, transparent 2px) 0 0 / 83px 91px,
+    radial-gradient(circle, #fffc 1px, transparent 2px) 18px 23px / 57px 63px,
+    linear-gradient(155deg, #dcebe7, #faf5e9 55%, #e8ede7);
+}
+.site-header {
+  background: #fffaf0f5;
+}
+.site-header::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 32px;
+  pointer-events: none;
+  background: url(/lights.svg) top center / 300px 32px repeat-x;
+}
+.site-header + main { padding-top: max(42px, 4vw); }
+.public[data-occasion="newyear"] .letter {
+  background: var(--color-card) url(/fir.svg) left top / 72px auto no-repeat;
+  padding-left: 68px;
+  border-color: #cfb17d;
+}
 #wish-form { margin-top: 28px; }
 .festive-top { flex-wrap: nowrap; }
 .festive-top strong { display: -webkit-box; margin-top: 8px; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
