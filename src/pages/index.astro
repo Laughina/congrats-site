@@ -1,4 +1,5 @@
 ---
+import Snowfall from '../components/Snowfall.astro';
 import Layout from '../components/Layout.astro';
 import GreetingSamples from '../components/GreetingSamples';
 import { Feather, MessagesSquare, Gift } from 'lucide-react';
@@ -13,6 +14,7 @@ const steps = [
 
 <Layout title="Поздравляем! — Групповые открытки">
   <main>
+    <Snowfall />
     <GreetingSamples client:load />
     <section id="how">
       <div class="shell">

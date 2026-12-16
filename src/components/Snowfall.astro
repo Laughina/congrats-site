@@ -1,0 +1,51 @@
+---
+const flakes = Array.from({ length: 64 }, (_, i) => {
+  const size = 3 + (i * 13) % 6;
+  const duration = 19 - size + (i % 3);
+  return {
+    left: `${(i * 61.803) % 100}%`,
+    width: `${size}px`,
+    opacity: 0.5 + (i % 5) * 0.1,
+    '--fall': `${duration}s`,
+    '--delay': `-${(i * 3.71) % duration}s`,
+    '--sway': `${3 + (i % 4)}s`,
+    '--drift': `${(i % 2 ? -1 : 1) * (12 + (i % 23))}px`,
+  };
+});
+---
+
+<div class="snowfall" aria-hidden="true">
+  {flakes.map((style) => <i style={style}></i>)}
+</div>
+
+<style>
+  .snowfall {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  i {
+    position: absolute;
+    top: -12px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 1px 3px #47748333, 0 0 5px white;
+    animation: fall var(--fall) linear var(--delay) infinite,
+               sway var(--sway) ease-in-out var(--delay) infinite alternate;
+  }
+  @keyframes fall {
+    to { transform: translateY(calc(100vh + 24px)); }
+  }
+  @keyframes sway {
+    to { translate: var(--drift) 0; }
+  }
+  @media (max-width: 700px) {
+    i:nth-child(n + 25) { display: none; }
+  }
+  @media print, (prefers-reduced-motion: reduce) {
+    .snowfall { display: none; }
+  }
+</style>
