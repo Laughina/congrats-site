@@ -7,6 +7,10 @@ import tailwindcss from '@tailwindcss/vite';
 // чтобы черновик нельзя было отдать из заранее собранного HTML.
 export default defineConfig({
   output: 'server',
+  // Astro должен сохранить внешний адрес при проверке Origin и создании ссылок.
+  security: {
+    allowedDomains: [{ protocol: 'http', hostname: '81.90.24.194', port: '22222' }],
+  },
   // Панель отладки Astro на защите только мешает показу.
   devToolbar: { enabled: false },
   prefetch: {
