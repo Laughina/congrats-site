@@ -1,4 +1,4 @@
-import { loginUser, registerUser, getUserBySession, type PublicUser } from './auth';
+import { loginUser, registerUser, getOrganizer, guestOwner, type PublicUser } from './auth';
 import { ServiceError } from './errors';
 import {
   createGuestWish,
@@ -19,6 +19,8 @@ export type ApiResult = {
   status: number;
   body: unknown;
   sessionId?: string;
+  guestSessionId?: string;
+  clearGuest?: boolean;
 };
 
 export function fail(error: unknown): ApiResult {
@@ -29,11 +31,20 @@ export function fail(error: unknown): ApiResult {
   return { status: 500, body: { error: 'Внутренняя ошибка сервера.' } };
 }
 
+function cookie(request: Request, name: string) {
+  const values = request.headers.get('cookie')?.split(';') ?? [];
+  return values.map((value) => value.trim()).find((value) => value.startsWith(name + '='))?.slice(name.length + 1);
+}
+
 export async function userFromRequest(request: Request): Promise<PublicUser | null> {
-  const header = request.headers.get('cookie') ?? '';
-  const match = /(?:^|;\s*)session=([^;]+)/.exec(header);
-  if (!match?.[1]) return null;
-  return getUserBySession(decodeURIComponent(match[1]));
+  return getOrganizer(cookie(request, 'session'), cookie(request, 'guest_session'));
+}
+
+function transferFrom(request: Request, data: Record<string, unknown>) {
+  if (data.transferPages !== true) return undefined;
+  const sessionId = cookie(request, 'guest_session');
+  if (!sessionId) throw new ServiceError(409, 'Гостевой доступ закончился. Обновите страницу.');
+  return sessionId;
 }
 
 function assertSameOrigin(request: Request): void {
@@ -105,12 +116,13 @@ export async function registerApi(request: Request): Promise<ApiResult> {
   try {
     assertSameOrigin(request);
     const data = await readJson(request);
+    const transfer = transferFrom(request, data);
     const result = await registerUser({
       name: textField(data, 'name'),
       email: textField(data, 'email'),
       password: textField(data, 'password'),
-    });
-    return { status: 201, body: { user: result.user }, sessionId: result.sessionId };
+    }, transfer);
+    return { status: 201, body: { user: result.user }, sessionId: result.sessionId, clearGuest: !!transfer };
   } catch (error) {
     return fail(error);
   }
@@ -120,11 +132,12 @@ export async function loginApi(request: Request): Promise<ApiResult> {
   try {
     assertSameOrigin(request);
     const data = await readJson(request);
+    const transfer = transferFrom(request, data);
     const result = await loginUser({
       email: textField(data, 'email'),
       password: textField(data, 'password'),
-    });
-    return { status: 200, body: { user: result.user }, sessionId: result.sessionId };
+    }, transfer);
+    return { status: 200, body: { user: result.user }, sessionId: result.sessionId, clearGuest: !!transfer };
   } catch (error) {
     return fail(error);
   }
@@ -143,10 +156,16 @@ export async function listPagesApi(request: Request): Promise<ApiResult> {
 export async function createPageApi(request: Request): Promise<ApiResult> {
   try {
     assertSameOrigin(request);
-    const user = await requireUser(request);
+    const user = await userFromRequest(request);
     const { fields, file } = await readPageForm(request);
-    const page = await createPage(user.id, fields, file);
-    return { status: 201, body: { page } };
+    // Владелец и сессия сохраняются вместе с первой страницей только после проверки полей и обложки.
+    const owner = user?.id ?? guestOwner();
+    const page = await createPage(owner, fields, file);
+    return {
+      status: 201,
+      body: { page },
+      guestSessionId: typeof owner === 'string' ? undefined : owner.sessions.create.id,
+    };
   } catch (error) {
     return fail(error);
   }

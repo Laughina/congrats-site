@@ -1,28 +1,25 @@
 ---
+import LogoutButton from './LogoutButton';
+import { isGuest } from '../server/auth';
 import { selectedOccasion } from '../shared/greetings';
-import { MailOpen, LogIn, UserPlus, LogOut, PanelsTopLeft } from 'lucide-react';
+import { MailOpen, LogIn, Plus, PanelsTopLeft } from 'lucide-react';
 const occasion = selectedOccasion(Astro.url);
 const suffix = occasion ? `?occasion=${occasion}` : '';
 const user = Astro.locals.user;
-const home = user ? '/cabinet' : '/';
+const guest = !user || isGuest(user);
 ---
 
 <header class="site-header">
-  <a class="logo" href={home}><MailOpen size={26} strokeWidth={1.6} aria-hidden="true" />Поздравляем!</a>
+  <a class="logo" href="/"><MailOpen size={26} strokeWidth={1.6} aria-hidden="true" />Поздравляем!</a>
   <nav class="nav" aria-label="Меню организатора">
-    {user ? (
-      <>
-        <span class="user-name">{user.name}</span>
-        <a href="/cabinet" title="Кабинет"><PanelsTopLeft size={20} aria-hidden="true" /><span>Кабинет</span></a>
-        <form method="post" action="/api/auth/logout">
-          <button class="btn btn-ghost" type="submit" title="Выйти"><LogOut size={19} aria-hidden="true" /><span>Выйти</span></button>
-        </form>
-      </>
-    ) : (
-      <>
-        <a href={'/login' + suffix} title="Войти"><LogIn size={19} aria-hidden="true" /><span>Войти</span></a>
-        <a class="btn btn-primary" href={'/register' + suffix} title="Регистрация"><UserPlus size={19} aria-hidden="true" /><span>Регистрация</span></a>
-      </>
+    {user && <a href="/cabinet" title="Кабинет"><PanelsTopLeft size={20} aria-hidden="true" /><span>Кабинет</span></a>}
+    {guest ? (
+      <a href={'/login' + suffix} title="Войти"><LogIn size={19} aria-hidden="true" /><span>Войти</span></a>
+    ) : <LogoutButton client:load />}
+    {!user && (
+      <a class="btn btn-primary" href={'/cabinet/new' + suffix} title="Создать открытку">
+        <Plus size={19} aria-hidden="true" /><span>Создать открытку</span>
+      </a>
     )}
   </nav>
 </header>

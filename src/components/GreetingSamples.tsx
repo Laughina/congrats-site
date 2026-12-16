@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { OCCASIONS } from '../shared/occasions';
 import { editorPath, greetings } from '../shared/greetings';
 
-export default function GreetingSamples({ signedIn }: { signedIn: boolean }) {
+export default function GreetingSamples() {
   const [index, setIndex] = useState(0);
   const { id, label } = OCCASIONS[index];
   const sample = greetings[id];
@@ -14,9 +14,9 @@ export default function GreetingSamples({ signedIn }: { signedIn: boolean }) {
       <div className="hero-intro">
         <p className="eyebrow">Групповые открытки</p>
         <h1>Тёплые слова <em>от всех сразу</em></h1>
-        <p className="lede">Соберите пожелания друзей на одной странице. Гости напишут по ссылке без регистрации, а вы выберете, что увидит получатель.</p>
+        <p className="lede">Создайте открытку без регистрации и отправьте ссылку друзьям. Вы сами решите, какие пожелания увидит получатель.</p>
         <div className="actions">
-          <a className="btn btn-primary" href={signedIn ? editorPath(id) : `/register?occasion=${id}`}>
+          <a className="btn btn-primary" href={editorPath(id)}>
             Создать страницу <ArrowRight size={18} aria-hidden="true" />
           </a>
           <a href="#how" className="guide-link">Как это работает</a>

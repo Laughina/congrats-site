@@ -6,10 +6,11 @@ import { editorPath } from '../shared/greetings';
 
 type Props = {
   occasion?: OccasionId;
+  hasGuestPages: boolean;
   mode: 'login' | 'register';
 };
 
-export default function AuthForm({ mode, occasion }: Props) {
+export default function AuthForm({ mode, occasion, hasGuestPages }: Props) {
   const isLogin = mode === 'login';
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -25,6 +26,7 @@ export default function AuthForm({ mode, occasion }: Props) {
       name: String(form.get('name') ?? name),
       email: String(form.get('email') ?? email),
       password: String(form.get('password') ?? password),
+      transferPages: form.has('transferPages'),
     };
     setName(payload.name);
     setEmail(payload.email);
@@ -35,7 +37,7 @@ export default function AuthForm({ mode, occasion }: Props) {
       const response = await fetch(isLogin ? '/api/auth/login' : '/api/auth/register', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(isLogin ? { email: payload.email, password: payload.password } : payload),
+        body: JSON.stringify(payload),
       });
       const data = (await response.json()) as { error?: string };
       if (!response.ok) {
@@ -52,7 +54,7 @@ export default function AuthForm({ mode, occasion }: Props) {
   }
 
   return (
-    <form className="form" data-hydrated={hydrated ? 'yes' : 'no'} onSubmit={onSubmit}>
+    <form method="post" className="form" data-hydrated={hydrated ? 'yes' : 'no'} onSubmit={onSubmit}>
       {!isLogin && (
         <label className="field">
           <span>Имя</span>
@@ -91,12 +93,18 @@ export default function AuthForm({ mode, occasion }: Props) {
           minLength={8}
         />
       </label>
+      {hasGuestPages && (
+        <label className="transfer-choice">
+          <input type="checkbox" name="transferPages" defaultChecked={!isLogin} />
+          <span>Перенести все гостевые страницы из этого браузера в {isLogin ? 'мой' : 'новый'} аккаунт. Ссылки и пожелания сохранятся.</span>
+        </label>
+      )}
       {error && (
         <p className="alert" role="alert">
           {error}
         </p>
       )}
-      <button className="btn btn-primary" type="submit" disabled={pending}>
+      <button className="btn btn-primary" type="submit" disabled={pending || !hydrated}>
         {pending ? 'Секунду…' : isLogin ? 'Войти' : 'Создать аккаунт'}
       </button>
     </form>

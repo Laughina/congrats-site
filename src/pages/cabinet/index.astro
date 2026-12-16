@@ -1,13 +1,14 @@
 ---
 import Layout from '../../components/Layout.astro';
+import { isGuest } from '../../server/auth';
+import GuestNote from '../../components/GuestNote';
 import CopyButton from '../../components/CopyButton';
 import { listOwnPages } from '../../server/pages';
 import { PAGE_STATUS_LABEL } from '../../shared/labels';
 
 const user = Astro.locals.user;
-if (!user) return Astro.redirect('/login');
-
-const pages = await listOwnPages(user.id);
+const guest = !user || isGuest(user);
+const pages = user ? await listOwnPages(user.id) : [];
 
 const groups = [
   { id: 'all', label: 'Все', items: pages },
@@ -39,10 +40,11 @@ function badge(status: string) {
       </div>
     </div>
 
+    {guest && <GuestNote saved={!!user} />}
     {pages.length === 0 ? (
       <section class="panel empty">
         <h2 class="serif" style="font-size:2.2rem;margin:0 0 8px;">Пока пусто</h2>
-        <p class="muted">Создайте первую страницу к празднику: повод, текст и обложка.</p>
+        <p class="muted">Выберите повод, напишите поздравление и добавьте обложку.</p>
         <a class="btn btn-accent" href="/cabinet/new">Начать черновик</a>
       </section>
     ) : (

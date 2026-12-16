@@ -11,6 +11,7 @@ import {
   getPageApi,
   listPagesApi,
   listWishesApi,
+  loginApi,
   publicPageApi,
   publicWishesApi,
   publishPageApi,
@@ -317,3 +318,59 @@ async function jpeg(width: number, height: number): Promise<Buffer> {
     .jpeg({ quality: 80 })
     .toBuffer();
 }
+
+describe('страницы без регистрации', () => {
+  const fields = { occasion: 'wedding', title: 'Вместе', recipientName: 'Аня', greeting: 'С праздником!' };
+  const draft = (cookie?: string) => createPageApi(formRequest('/api/pages', fields, null, cookie));
+  const read = (id: string, cookie?: string) => getPageApi(jsonRequest('/api/pages/' + id, {}, cookie, 'GET'), id);
+
+  it('не оставляет пустых владельцев или сессий при ошибке', async () => {
+    const bad = await createPageApi(formRequest('/api/pages', { ...fields, title: '' }, null));
+    expect(bad.status).toBe(400);
+    expect(bad.guestSessionId).toBeUndefined();
+    expect(await prisma.user.count()).toBe(0);
+    expect(await prisma.session.count()).toBe(0);
+  });
+
+  it('разделяет кабинеты гостей, сохраняет несколько страниц и закрывает доступ по истечении срока', async () => {
+    const first = await draft();
+    const id = (first.body as PageBody).page.id;
+    expect(first.guestSessionId).toMatch(/^[a-f0-9]{48}$/);
+    expect(JSON.stringify(first.body)).not.toContain(first.guestSessionId);
+    const cookie = 'guest_session=' + first.guestSessionId;
+    const second = await draft(cookie);
+    expect(second.guestSessionId).toBeUndefined();
+    expect(await prisma.user.count()).toBe(1);
+    expect(await prisma.page.count()).toBe(2);
+    const stranger = 'guest_session=' + (await draft()).guestSessionId;
+    expect((await read(id, cookie)).status).toBe(200);
+    expect((await read(id)).status).toBe(401);
+    expect((await read(id, stranger)).status).toBe(403);
+    expect((await updatePageApi(formRequest('/api/pages/' + id, fields, null, stranger, 'PUT'), id)).status).toBe(403);
+    expect((await publishPageApi(jsonRequest('/api/pages/' + id + '/publish', {}, stranger), id)).status).toBe(403);
+    expect((await listWishesApi(jsonRequest('/api/pages/' + id + '/wishes', {}, stranger, 'GET'), id)).status).toBe(403);
+    await prisma.session.update({ where: { id: first.guestSessionId }, data: { expiresAt: new Date(0) } });
+    expect((await read(id, cookie)).status).toBe(401);
+  });
+
+  it('при входе переносит страницы только по выбору владельца и отзывает старый доступ', async () => {
+    const email = 'real@example.com';
+    const account = await register(email, 'Маша');
+    const first = await draft();
+    const page = (first.body as PageBody).page;
+    const cookie = 'guest_session=' + first.guestSessionId;
+    const second = await draft(cookie);
+    const data = { email, password: 'Demo12345' };
+    const login = (values: object) => loginApi(jsonRequest('/api/auth/login', values, cookie));
+    expect((await login({ ...data, transferPages: true, password: 'wrong' })).status).toBe(401);
+    expect((await login(data)).status).toBe(200);
+    expect((await read(page.id, account.cookie)).status).toBe(403);
+    expect((await read(page.id, cookie)).status).toBe(200);
+    const moved = await login({ ...data, transferPages: true });
+    expect(moved.clearGuest).toBe(true);
+    expect((await read(page.id, cookie)).status).toBe(401);
+    expect(((await read(page.id, account.cookie)).body as PageBody).page.slug).toBe(page.slug);
+    expect((await read((second.body as PageBody).page.id, account.cookie)).status).toBe(200);
+    expect((await login({ ...data, transferPages: true })).status).toBe(409);
+  });
+});

@@ -1,4 +1,5 @@
 import type { Page } from '@prisma/client';
+import type { guestOwner } from './auth';
 import { occasionLabel, isOccasion, type OccasionId } from '../shared/occasions';
 import {
   PAGE_STATUS_LABEL,
@@ -108,7 +109,7 @@ export async function getOwnPage(userId: string, pageId: string): Promise<PageDt
 }
 
 export async function createPage(
-  userId: string,
+  owner: string | ReturnType<typeof guestOwner>,
   fields: { occasion: string; recipientName: string; title: string; greeting: string },
   file: UploadedCover | null,
 ): Promise<PageDto> {
@@ -126,7 +127,7 @@ export async function createPage(
     const page = await prisma.page.create({
       data: {
         id,
-        ownerId: userId,
+        owner: typeof owner === 'string' ? { connect: { id: owner } } : { create: owner },
         slug,
         occasion: parsed.value.occasion,
         recipientName: parsed.value.recipientName,
@@ -137,7 +138,7 @@ export async function createPage(
         status: 'draft',
       },
     });
-    return withPending(page);
+    return toPageDto(page);
   } catch (error) {
     if (cover) deleteCover(cover.base);
     throw error;

@@ -928,3 +928,33 @@ input, textarea { min-width: 0; }
   .page-filters { gap: 6px; margin-bottom: 16px; }
   .page-filters .btn { font-size: .82rem; padding-inline: 10px; }
 }
+
+.side-foot .side-login { color: white; border-color: #ffffff52; }
+.nav .side-logout { color: var(--color-pine); border-color: var(--color-line); }
+.guest-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--color-pine-soft);
+  color: var(--color-pine);
+  font-size: .9rem;
+  line-height: 1.5;
+}
+.guest-note svg { flex: none; margin-top: 1px; }
+.guest-note p { margin-top: 4px; }
+.guest-note a { display: inline-block; margin-top: 8px; text-decoration: underline; text-underline-offset: 3px; }
+.shell > .guest-note { margin-bottom: 20px; }
+.transfer-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  font-size: .9rem;
+}
+.transfer-choice input { flex: none; width: 18px; height: 18px; margin-top: 2px; accent-color: var(--color-pine); }
+@media (max-width: 600px) {
+  .side-foot .side-login span { display: none; }
+  .guest-note { padding: 12px; font-size: .85rem; gap: 8px; }
+}

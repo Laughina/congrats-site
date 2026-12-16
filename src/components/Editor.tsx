@@ -4,12 +4,14 @@ import { OCCASIONS, isOccasion, type OccasionId } from '../shared/occasions';
 import { PAGE_STATUS_LABEL, type PageStatus } from '../shared/labels';
 import type { PageDto } from '../shared/types';
 import { validateCoverFile } from '../shared/validate';
+import GuestNote from './GuestNote';
 import CopyButton from './CopyButton';
 import QrCard from './QrCard';
 import { useHydrated } from './useHydrated';
 
 type Props = {
   page: PageDto | null;
+  guest: boolean;
   publicUrl: string | null;
   screenUrl: string | null;
   sample?: OccasionId;
@@ -18,7 +20,7 @@ type Props = {
 
 type SaveResponse = { page?: PageDto; error?: string };
 
-export default function Editor({ page: initialPage, publicUrl, screenUrl, initialNotice, sample }: Props) {
+export default function Editor({ page: initialPage, publicUrl, screenUrl, initialNotice, sample, guest }: Props) {
   const example = sample && greetings[sample];
   const [page, setPage] = useState<PageDto | null>(initialPage);
   const [occasion, setOccasion] = useState(initialPage?.occasion ?? sample ?? '');
@@ -74,10 +76,18 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
     form.set('greeting', greeting);
     if (file) form.set('cover', file);
 
-    const response = await fetch(page ? `/api/pages/${page.id}` : '/api/pages', {
+    if (guest && !navigator.cookieEnabled) {
+      setError('Разрешите cookie для этого сайта, чтобы сохранить доступ к поздравлению.');
+      return null;
+    }
+    const send = () => fetch(page ? `/api/pages/${page.id}` : '/api/pages', {
       method: page ? 'PUT' : 'POST',
       body: form,
     });
+    // Две вкладки могут одновременно сохранять первые черновики в одном браузере.
+    const response = guest && !page && navigator.locks
+      ? await navigator.locks.request('congrats-create', send)
+      : await send();
     const data = (await response.json()) as SaveResponse;
     if (!response.ok || !data.page) {
       setError(data.error ?? 'Не удалось сохранить страницу.');
@@ -154,12 +164,13 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
   return (
     <div id="editor" className="editor-layout" data-hydrated={hydrated ? 'yes' : 'no'}>
       {pending && <div className="progress" aria-hidden="true" />}
-      <form className="form" onSubmit={submit} onChange={() => setNotice(null)}>
+      <form method="post" className="form" onSubmit={submit} onChange={() => setNotice(null)}>
         <div className="editor-head">
           <h1>{page?.title || 'Новое поздравление'}</h1>
           <a className="back preview-link" href="#preview">Предпросмотр ↓</a>
         </div>
-        <fieldset className="form" disabled={pending}>
+        {guest && <GuestNote saved={!!page} />}
+        <fieldset className="form" disabled={pending || !hydrated}>
           <div className="field">
             <span className="label">Повод</span>
             <div className="occasions">
@@ -259,15 +270,15 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
         {notice && <p className="notice" role="status">{notice}</p>}
         {error && <p className="alert" role="alert" data-testid="form-error">{error}</p>}
         <div className="inline editor-actions">
-          <button className={status === 'published' ? 'btn btn-accent' : 'btn btn-ghost'} type="submit" disabled={pending}>
+          <button className={status === 'published' ? 'btn btn-accent' : 'btn btn-ghost'} type="submit" disabled={pending || !hydrated}>
             {pending ? 'Сохраняем…' : status === 'draft' ? 'Сохранить черновик' : 'Сохранить изменения'}
           </button>
           {status === 'published' ? (
-            <button className="btn btn-danger" type="button" onClick={onUnpublish} disabled={pending}>
+            <button className="btn btn-danger" type="button" onClick={onUnpublish} disabled={pending || !hydrated}>
               Снять с публикации
             </button>
           ) : (
-            <button className="btn btn-accent" type="submit" value="publish" disabled={pending}>
+            <button className="btn btn-accent" type="submit" value="publish" disabled={pending || !hydrated}>
               {status === 'unpublished' ? 'Опубликовать снова' : 'Опубликовать'}
             </button>
           )}

@@ -2,23 +2,30 @@
 import Layout from '../components/Layout.astro';
 import AuthForm from '../components/AuthForm';
 
+import { isGuest } from '../server/auth';
 import { editorPath, selectedOccasion } from '../shared/greetings';
 import { occasionLabel } from '../shared/occasions';
 
 const occasion = selectedOccasion(Astro.url);
 const suffix = occasion ? `?occasion=${occasion}` : '';
-if (Astro.locals.user) return Astro.redirect(editorPath(occasion));
+const hasGuestPages = isGuest(Astro.locals.user);
+if (Astro.locals.user && !hasGuestPages) return Astro.redirect(editorPath(occasion));
 ---
 
 <Layout title="Регистрация — Поздравляем!">
   <main class="shell narrow">
     <p class="eyebrow">Организатор</p>
     <h1 class="serif" style="font-size:3.2rem;margin:0 0 8px;">Новый кабинет</h1>
-    <p class="muted">Аккаунт нужен только тому, кто готовит страницу и проверяет пожелания.</p>
+    <p class="muted">Аккаунт нужен, если хотите управлять открытками с разных устройств. Создать и опубликовать их можно без регистрации.</p>
     <div class="panel" style="padding:20px;margin-top:18px;">
       {occasion && <p class="notice" style="margin-bottom:16px">«{occasionLabel(occasion)}» · После входа пример откроется в редакторе.</p>}
-      <AuthForm client:load occasion={occasion} mode="register" />
+      <AuthForm client:load hasGuestPages={hasGuestPages} occasion={occasion} mode="register" />
     </div>
     <p class="muted">Уже есть кабинет? <a href={'/login' + suffix}>Войти</a></p>
+    <p class="muted" style="margin-top:12px">
+      <a href={hasGuestPages ? '/cabinet' : '/cabinet/new' + suffix}>
+        {hasGuestPages ? 'Вернуться к гостевым страницам' : 'Создать без регистрации'}
+      </a>
+    </p>
   </main>
 </Layout>

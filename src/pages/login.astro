@@ -2,22 +2,24 @@
 import Layout from '../components/Layout.astro';
 import AuthForm from '../components/AuthForm';
 
+import { isGuest } from '../server/auth';
 import { editorPath, selectedOccasion } from '../shared/greetings';
 import { occasionLabel } from '../shared/occasions';
 
 const occasion = selectedOccasion(Astro.url);
 const suffix = occasion ? `?occasion=${occasion}` : '';
-if (Astro.locals.user) return Astro.redirect(editorPath(occasion));
+const hasGuestPages = isGuest(Astro.locals.user);
+if (Astro.locals.user && !hasGuestPages) return Astro.redirect(editorPath(occasion));
 ---
 
 <Layout title="Вход — Поздравляем!">
   <main class="shell narrow">
     <p class="eyebrow">Организатор</p>
     <h1 class="serif" style="font-size:3.2rem;margin:0 0 8px;">Вход в кабинет</h1>
-    <p class="muted">Гостям и получателю вход не нужен — им достаточно ссылки.</p>
+    <p class="muted">Войдите, чтобы открыть страницы своего аккаунта. Новое поздравление можно создать без регистрации.</p>
     <div class="panel" style="padding:20px;margin-top:18px;">
       {occasion && <p class="notice" style="margin-bottom:16px">«{occasionLabel(occasion)}» · После входа пример откроется в редакторе.</p>}
-      <AuthForm client:load occasion={occasion} mode="login" />
+      <AuthForm client:load hasGuestPages={hasGuestPages} occasion={occasion} mode="login" />
     </div>
     <aside class="panel" style="padding:16px;margin-top:14px;">
       <p class="eyebrow">Демо для защиты</p>
@@ -27,5 +29,10 @@ if (Astro.locals.user) return Astro.redirect(editorPath(occasion));
       </p>
     </aside>
     <p class="muted">Нет аккаунта? <a href={'/register' + suffix}>Регистрация</a></p>
+    <p class="muted" style="margin-top:12px">
+      <a href={hasGuestPages ? '/cabinet' : '/cabinet/new' + suffix}>
+        {hasGuestPages ? 'Вернуться к гостевым страницам' : 'Создать без регистрации'}
+      </a>
+    </p>
   </main>
 </Layout>

@@ -1,9 +1,9 @@
 import { defineMiddleware } from 'astro:middleware';
-import { getUserBySession } from './server/auth';
+import { getOrganizer } from './server/auth';
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const sessionId = context.cookies.get('session')?.value;
-  context.locals.user = await getUserBySession(sessionId);
+  context.locals.user = await getOrganizer(sessionId, context.cookies.get('guest_session')?.value);
   const response = await next();
   response.headers.set('x-content-type-options', 'nosniff');
   response.headers.set('referrer-policy', 'same-origin');
@@ -16,6 +16,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
     path.endsWith('.woff2')
   ) {
     response.headers.set('cache-control', 'public, max-age=31536000, immutable');
+  } else {
+    response.headers.set('cache-control', 'private, no-store');
   }
   return response;
 });

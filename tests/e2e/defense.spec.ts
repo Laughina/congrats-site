@@ -232,7 +232,7 @@ async function writeCover(): Promise<string> {
   return file;
 }
 
-test('выбранный пример переходит через вход в редактор, свой текст сохраняется', async ({ page }) => {
+test('без регистрации можно выбрать пример, опубликовать страницу и управлять пожеланиями', async ({ page, browser }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/');
   await page.locator('astro-island:not([ssr])').first().waitFor();
@@ -240,12 +240,6 @@ test('выбранный пример переходит через вход в 
   await expect(page.getByRole('heading', { name: 'С днём свадьбы!' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
   await page.getByRole('link', { name: 'Создать страницу' }).click();
-  await expect(page).toHaveURL(/register[?]occasion=wedding/);
-  await page.locator('main').getByRole('link', { name: 'Войти' }).click();
-  await page.locator('form[data-hydrated="yes"]').waitFor();
-  await page.getByLabel('Email').fill(DEMO_EMAIL);
-  await page.getByLabel('Пароль').fill(DEMO_PASSWORD);
-  await page.getByRole('button', { name: 'Войти' }).click();
   await expect(page).toHaveURL(/cabinet\/new[?]occasion=wedding/);
   await page.locator('#editor[data-hydrated="yes"]').waitFor();
   await expect(page.locator('input[value="wedding"]')).toBeChecked();
@@ -254,9 +248,69 @@ test('выбранный пример переходит через вход в 
   await page.locator('.occasion[data-occasion="jubilee"]').click();
   await expect(page.getByLabel('Заголовок')).toHaveValue('С юбилеем!');
   await expect(page.getByLabel('Текст поздравления')).toHaveValue('Мои собственные слова');
+  await page.getByLabel('Имя получателя').fill('Лена');
+  await page.getByLabel('Обложка').setInputFiles(await writeCover());
+  await page.getByRole('button', { name: 'Опубликовать' }).click();
+  await expect(page.getByTestId('page-status')).toHaveText('Опубликована');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  const link = await page.getByTestId('public-link').inputValue();
+  const editor = page.url();
+  const session = (await page.context().cookies()).find((cookie) => cookie.name === 'guest_session');
+  expect(session?.httpOnly).toBe(true);
+  expect(link).not.toContain(session!.value);
+  await page.reload();
+  await expect(page.getByLabel('Имя получателя')).toHaveValue('Лена');
+  const visitor = await browser.newPage();
+  await visitor.goto(link);
+  await expect(visitor.getByText('Мои собственные слова')).toBeVisible();
+  await leaveWish(visitor, 'Оля', 'Желаю добра и радости!');
+  await visitor.goto(editor);
+  await expect(visitor.getByLabel('Текст поздравления')).toHaveCount(0);
   await page.goto('/cabinet');
   await page.getByRole('link', { name: /Ждут проверки/ }).click();
   await expect(page.locator('article.card')).not.toHaveCount(0);
   await expect(page.locator('article.card:not(:has(.count))')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  await page.getByRole('link', { name: /Пожелания/ }).click();
+  await page.locator('[data-hydrated="yes"]').waitFor();
+  await page.getByRole('button', { name: 'Одобрить' }).click();
+  await expect(page.getByRole('button', { name: 'Одобрить' })).toHaveCount(0);
+  await visitor.goto(link);
+  await expect(visitor.getByText('Желаю добра и радости!')).toBeVisible();
+  await page.goto(editor);
+  await page.locator('#editor[data-hydrated="yes"]').waitFor();
+  await page.getByRole('button', { name: 'Снять с публикации' }).click();
+  await expect(page.getByTestId('page-status')).toHaveText('Снята с публикации');
+  expect((await visitor.reload())?.status()).toBe(404);
+  await visitor.close();
+});
+
+test('гостевую страницу можно привязать к аккаунту и открыть с другого устройства', async ({ page, browser }) => {
+  await page.goto('/cabinet/new');
+  await page.locator('#editor[data-hydrated="yes"]').waitFor();
+  await page.locator('.occasion[data-occasion="birthday"]').click();
+  await page.getByLabel('Имя получателя').fill('Ирина');
+  await page.getByLabel('Заголовок').fill('С днём рождения, Ирина');
+  await page.getByLabel('Текст поздравления').fill('От всего коллектива');
+  await page.getByRole('button', { name: 'Сохранить черновик' }).click();
+  await expect(page.getByTestId('page-status')).toHaveText('Черновик');
+  // Повторный выход из аккаунта в другой вкладке не должен сбрасывать гостевую сессию.
+  expect((await page.request.post('/api/auth/logout')).ok()).toBe(true);
+  await page.reload();
+  await expect(page.getByLabel('Имя получателя')).toHaveValue('Ирина');
+  await page.getByRole('link', { name: 'Сохранить доступ в аккаунте' }).click();
+  await page.locator('form[data-hydrated="yes"]').waitFor();
+  await expect(page.getByRole('checkbox', { name: /Перенести все/ })).toBeChecked();
+  const email = 'personal' + Date.now() + '@example.com';
+  await page.getByLabel('Имя', { exact: true }).fill('Организатор');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Пароль').fill(DEMO_PASSWORD);
+  await page.getByRole('button', { name: 'Создать аккаунт' }).click();
+  await expect(page.locator('article.card')).toContainText('С днём рождения, Ирина');
+  expect((await page.context().cookies()).some((cookie) => cookie.name === 'guest_session')).toBe(false);
+  const other = await browser.newPage();
+  await login(other, email, DEMO_PASSWORD);
+  await other.getByRole('link', { name: 'Редактировать' }).click();
+  await expect(other.getByLabel('Текст поздравления')).toHaveValue('От всего коллектива');
+  await other.close();
 });
