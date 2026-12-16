@@ -1,11 +1,13 @@
 ---
-const flakes = Array.from({ length: 64 }, (_, i) => {
-  const size = 3 + (i * 13) % 6;
-  const duration = 19 - size + (i % 3);
+import { Snowflake } from 'lucide-react';
+
+const flakes = Array.from({ length: 108 }, (_, i) => {
+  const size = 5 + (i * 13) % 7;
+  const duration = 15 - size * 0.65 + (i % 3);
   return {
     left: `${(i * 61.803) % 100}%`,
     width: `${size}px`,
-    opacity: 0.5 + (i % 5) * 0.1,
+    opacity: 0.68 + (i % 5) * 0.075,
     '--fall': `${duration}s`,
     '--delay': `-${(i * 3.71) % duration}s`,
     '--sway': `${3 + (i % 4)}s`,
@@ -14,11 +16,52 @@ const flakes = Array.from({ length: 64 }, (_, i) => {
 });
 ---
 
+<button class="snow-switch" type="button" aria-label="Снегопад" hidden>
+  <Snowflake size={22} aria-hidden="true" />
+</button>
 <div class="snowfall" aria-hidden="true">
   {flakes.map((style) => <i style={style}></i>)}
 </div>
 
+<script>
+  document.addEventListener('astro:page-load', () => {
+    const button = document.querySelector<HTMLButtonElement>('.snow-switch');
+    if (!button) return;
+    function setSnow(enabled: boolean) {
+      button?.setAttribute('aria-pressed', String(enabled));
+      button?.setAttribute('title', enabled ? 'Выключить снегопад' : 'Включить снегопад');
+    }
+    setSnow(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+    button.hidden = false;
+    button.onclick = () => setSnow(button.getAttribute('aria-pressed') !== 'true');
+  });
+</script>
+
 <style>
+  .snow-switch:not([hidden]) {
+    position: fixed;
+    right: 14px;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    z-index: 6;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    color: var(--color-pine);
+    background: white;
+    box-shadow: 0 2px 12px #163c3433;
+    cursor: pointer;
+  }
+  .snow-switch[aria-pressed="true"] { color: white; background: var(--color-pine); }
+  .snow-switch[aria-pressed="false"] + .snowfall { display: none; }
+  i:nth-child(5n) {
+    background: url(/flake.svg) center / contain no-repeat;
+    box-shadow: none;
+    scale: 1.8;
+    filter: drop-shadow(0 1px 1px #306185aa);
+  }
+
   .snowfall {
     position: fixed;
     inset: 0;
@@ -32,7 +75,7 @@ const flakes = Array.from({ length: 64 }, (_, i) => {
     aspect-ratio: 1;
     border-radius: 50%;
     background: white;
-    box-shadow: 0 1px 3px #47748333, 0 0 5px white;
+    box-shadow: 0 1px 4px #37648688, inset 0 -1px 2px #acd5ed, 0 0 4px white;
     animation: fall var(--fall) linear var(--delay) infinite,
                sway var(--sway) ease-in-out var(--delay) infinite alternate;
   }
@@ -42,10 +85,21 @@ const flakes = Array.from({ length: 64 }, (_, i) => {
   @keyframes sway {
     to { translate: var(--drift) 0; }
   }
-  @media (max-width: 700px) {
-    i:nth-child(n + 25) { display: none; }
+  @media (max-width: 860px) {
+    .snow-switch:not([hidden]) {
+      position: absolute;
+      top: 98px;
+      bottom: auto;
+      right: max(14px, (100% - 560px) / 2);
+    }
   }
-  @media print, (prefers-reduced-motion: reduce) {
-    .snowfall { display: none; }
+  @media (max-width: 700px) {
+    i:nth-child(n + 39) { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .snow-switch:not([aria-pressed="true"]) + .snowfall { display: none; }
+  }
+  @media print {
+    .snowfall, .snow-switch:not([hidden]) { display: none; }
   }
 </style>

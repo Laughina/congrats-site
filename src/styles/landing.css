@@ -127,3 +127,8 @@
   background-image: url(/fir.svg);
   width: 43%;
 }
+
+.hero-intro, .sample-nav {
+  position: relative;
+  z-index: 5;
+}
