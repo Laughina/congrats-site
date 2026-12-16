@@ -9,6 +9,15 @@ if (!user) return Astro.redirect('/login');
 
 const pages = await listOwnPages(user.id);
 
+const groups = [
+  { id: 'all', label: 'Все', items: pages },
+  { id: 'pending', label: 'Ждут проверки', items: pages.filter((page) => page.pendingCount > 0) },
+  { id: 'draft', label: 'Черновики', items: pages.filter((page) => page.status === 'draft') },
+  { id: 'published', label: 'Опубликованы', items: pages.filter((page) => page.status === 'published') },
+  { id: 'unpublished', label: 'Сняты', items: pages.filter((page) => page.status === 'unpublished') },
+];
+const active = groups.find((group) => group.id === Astro.url.searchParams.get('filter')) ?? groups[0];
+
 function badge(status: string) {
   if (status === 'published') return 'badge badge-ok';
   if (status === 'unpublished') return 'badge badge-off';
@@ -24,7 +33,10 @@ function badge(status: string) {
         <h1>Ваши страницы</h1>
         <p class="muted">Здесь только поздравления, которые создали вы.</p>
       </div>
-      <a class="btn btn-primary" href="/cabinet/new">Новая страница</a>
+      <div class="inline">
+        <a class="btn btn-ghost" href="/">Примеры</a>
+        <a class="btn btn-primary" href="/cabinet/new">Новая страница</a>
+      </div>
     </div>
 
     {pages.length === 0 ? (
@@ -34,39 +46,51 @@ function badge(status: string) {
         <a class="btn btn-accent" href="/cabinet/new">Начать черновик</a>
       </section>
     ) : (
-      <section class="grid-cards">
-        {pages.map((page) => {
-          const publicUrl = new URL(page.publicPath, Astro.url).href;
-          const screenUrl = new URL(page.screenPath, Astro.url).href;
-          return (
-            <article class="card">
-              <div class="meta-row">
-                <span class={badge(page.status)}>{PAGE_STATUS_LABEL[page.status]}</span>
-              </div>
-              <h2>{page.title}</h2>
-              <p class="muted" style="margin:0;">Для {page.recipientName}</p>
-              <div class="card-actions">
-                <a class="btn btn-ghost" href={`/cabinet/${page.id}`}>Редактировать</a>
-                <a class="btn btn-ghost" href={`/cabinet/${page.id}/moderation`}>
-                  Пожелания
-                  {page.pendingCount > 0 && <span class="count">{page.pendingCount}</span>}
-                </a>
-              </div>
-              {page.status === 'published' && (
-                <div class="card-share">
-                  <p class="share-url">{publicUrl}</p>
-                  <CopyButton client:load url={publicUrl} />
-                  <div class="card-actions" style="margin-top:8px;">
-                    <a href={publicUrl} target="_blank" rel="noreferrer">Открыть</a>
-                    <a href={screenUrl} target="_blank" rel="noreferrer">Праздничный экран</a>
-                  </div>
+      <>
+        <nav class="page-filters" aria-label="Фильтр страниц">
+          {groups.map((group) => (
+            <a class="btn btn-ghost" aria-current={group.id === active.id ? 'page' : undefined}
+               href={group.id === 'all' ? '/cabinet' : `/cabinet?filter=${group.id}`}>
+              {group.label} · {group.items.length}
+            </a>
+          ))}
+        </nav>
+        {active.items.length === 0 && <p>Таких страниц пока нет. <a class="back" href="/cabinet">Показать все</a></p>}
+        <section class="grid-cards">
+          {active.items.map((page) => {
+            const publicUrl = new URL(page.publicPath, Astro.url).href;
+            const screenUrl = new URL(page.screenPath, Astro.url).href;
+            return (
+              <article class="card">
+                <div class="page-thumbnail public" data-occasion={page.occasion}>
+                  {page.coverUrl && <img src={page.coverUrl} srcset={page.coverSrcSet ?? undefined}
+                    sizes="(max-width: 600px) 90vw, 360px" loading="lazy" alt="" />}
+                  <span class={badge(page.status)}>{PAGE_STATUS_LABEL[page.status]}</span>
                 </div>
-              )}
-              {page.status !== 'published' && <p class="muted" style="margin:0;">Ссылка в кабинете появится после публикации. Адрес черновика виден в редакторе.</p>}
-            </article>
-          );
-        })}
-      </section>
+                <h2>{page.title}</h2>
+                <p class="muted" style="margin:0;">Для {page.recipientName}</p>
+                <div class="card-actions">
+                  <a class="btn btn-ghost" href={`/cabinet/${page.id}`}>Редактировать</a>
+                  <a class="btn btn-ghost" href={`/cabinet/${page.id}/moderation`}>
+                    Пожелания
+                    {page.pendingCount > 0 && <span class="count">{page.pendingCount}</span>}
+                  </a>
+                </div>
+                {page.status === 'published' && (
+                  <div class="card-share">
+                    <CopyButton client:load url={publicUrl} />
+                    <div class="card-actions">
+                      <a href={publicUrl} target="_blank" rel="noreferrer">Открыть</a>
+                      <a href={screenUrl} target="_blank" rel="noreferrer">Праздничный экран</a>
+                    </div>
+                  </div>
+                )}
+                {page.status !== 'published' && <p class="muted" style="margin:0;">Ссылка для гостей станет доступна после публикации.</p>}
+              </article>
+            );
+          })}
+        </section>
+      </>
     )}
   </main>
 </Layout>

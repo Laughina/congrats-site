@@ -1,11 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { useHydrated } from './useHydrated';
 
+import type { OccasionId } from '../shared/occasions';
+import { editorPath } from '../shared/greetings';
+
 type Props = {
+  occasion?: OccasionId;
   mode: 'login' | 'register';
 };
 
-export default function AuthForm({ mode }: Props) {
+export default function AuthForm({ mode, occasion }: Props) {
   const isLogin = mode === 'login';
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -39,7 +43,7 @@ export default function AuthForm({ mode }: Props) {
         return;
       }
       const { navigate } = await import('astro:transitions/client');
-      await navigate('/cabinet');
+      await navigate(editorPath(occasion));
     } catch {
       setError('Нет связи с сервером.');
     } finally {

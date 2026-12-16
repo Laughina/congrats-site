@@ -1,55 +1,31 @@
 ---
 import Layout from '../components/Layout.astro';
+import GreetingSamples from '../components/GreetingSamples';
+import { Feather, MessagesSquare, Gift } from 'lucide-react';
+import '../styles/landing.css';
 
-const user = Astro.locals.user;
+const steps = [
+  { icon: Feather, title: 'Оформите открытку', text: 'Листайте примеры и берите за основу понравившийся текст. В редакторе добавьте имя и свою обложку.' },
+  { icon: MessagesSquare, title: 'Пригласите друзей', text: 'Опубликуйте страницу и поделитесь ссылкой или QR-кодом. Каждое пожелание сначала увидите только вы.' },
+  { icon: Gift, title: 'Вручите подарок', text: 'Одобрите пожелания и отправьте ссылку получателю. На празднике можно запустить слайд-шоу.' },
+];
 ---
 
-<Layout title="Поздравляем!">
+<Layout title="Поздравляем! — Групповые открытки">
   <main>
-    <section class="hero shell">
-      <div>
-        <p class="eyebrow">Свадьба · юбилей · день рождения</p>
-        <h1>Одна ссылка вместо десятка чатов</h1>
-        <p class="lede">
-          Организатор готовит страницу к празднику, гости оставляют пожелания, а получатель потом перечитывает только то, что вы одобрили.
-        </p>
-        <div class="actions">
-          {user ? (
-            <a class="btn btn-primary" href="/cabinet">Открыть кабинет</a>
-          ) : (
-            <>
-              <a class="btn btn-primary" href="/register">Создать страницу</a>
-              <a class="btn btn-ghost" href="/login">Войти</a>
-            </>
-          )}
+    <GreetingSamples signedIn={Boolean(Astro.locals.user)} client:load />
+    <section id="how">
+      <div class="shell">
+        <h2>Как это работает</h2>
+        <div class="steps">
+          {steps.map(({ icon: Icon, title, text }) => (
+            <article>
+              <Icon size={28} strokeWidth={1.5} aria-hidden="true" />
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </article>
+          ))}
         </div>
-      </div>
-      <article class="invite" aria-hidden="true">
-        <p class="eyebrow">Юбилей</p>
-        <h2>С юбилеем!</h2>
-        <p>Для Елены Викторовны. Здесь соберутся пожелания, которые прошли проверку.</p>
-      </article>
-    </section>
-
-    <section class="shell">
-      <p class="eyebrow">Как это устроено</p>
-      <h2 class="section-title">Три шага до подарка</h2>
-      <div class="steps">
-        <article class="step">
-          <span>01</span>
-          <h3>Черновик</h3>
-          <p>Выберите повод, напишите текст и загрузите обложку. Пока страница не опубликована, по ссылке её не видно.</p>
-        </article>
-        <article class="step">
-          <span>02</span>
-          <h3>Гости</h3>
-          <p>После публикации гости открывают ссылку без регистрации и оставляют имя и пожелание. Оно ждёт проверки.</p>
-        </article>
-        <article class="step">
-          <span>03</span>
-          <h3>Подарок</h3>
-          <p>Одобренные слова остаются на странице. Ту же ссылку можно подарить получателю и показать на праздничном экране.</p>
-        </article>
       </div>
     </section>
   </main>

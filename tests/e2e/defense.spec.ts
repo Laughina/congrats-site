@@ -231,3 +231,32 @@ async function writeCover(): Promise<string> {
   fs.writeFileSync(file, buffer);
   return file;
 }
+
+test('выбранный пример переходит через вход в редактор, свой текст сохраняется', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/');
+  await page.locator('astro-island:not([ssr])').first().waitFor();
+  await page.getByRole('button', { name: 'Следующий повод' }).click();
+  await expect(page.getByRole('heading', { name: 'С днём свадьбы!' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  await page.getByRole('link', { name: 'Создать страницу' }).click();
+  await expect(page).toHaveURL(/register[?]occasion=wedding/);
+  await page.locator('main').getByRole('link', { name: 'Войти' }).click();
+  await page.locator('form[data-hydrated="yes"]').waitFor();
+  await page.getByLabel('Email').fill(DEMO_EMAIL);
+  await page.getByLabel('Пароль').fill(DEMO_PASSWORD);
+  await page.getByRole('button', { name: 'Войти' }).click();
+  await expect(page).toHaveURL(/cabinet\/new[?]occasion=wedding/);
+  await page.locator('#editor[data-hydrated="yes"]').waitFor();
+  await expect(page.locator('input[value="wedding"]')).toBeChecked();
+  await expect(page.getByLabel('Заголовок')).toHaveValue('С днём свадьбы!');
+  await page.getByLabel('Текст поздравления').fill('Мои собственные слова');
+  await page.locator('.occasion[data-occasion="jubilee"]').click();
+  await expect(page.getByLabel('Заголовок')).toHaveValue('С юбилеем!');
+  await expect(page.getByLabel('Текст поздравления')).toHaveValue('Мои собственные слова');
+  await page.goto('/cabinet');
+  await page.getByRole('link', { name: /Ждут проверки/ }).click();
+  await expect(page.locator('article.card')).not.toHaveCount(0);
+  await expect(page.locator('article.card:not(:has(.count))')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});

@@ -2,7 +2,12 @@
 import Layout from '../components/Layout.astro';
 import AuthForm from '../components/AuthForm';
 
-if (Astro.locals.user) return Astro.redirect('/cabinet');
+import { editorPath, selectedOccasion } from '../shared/greetings';
+import { occasionLabel } from '../shared/occasions';
+
+const occasion = selectedOccasion(Astro.url);
+const suffix = occasion ? `?occasion=${occasion}` : '';
+if (Astro.locals.user) return Astro.redirect(editorPath(occasion));
 ---
 
 <Layout title="Вход — Поздравляем!">
@@ -11,7 +16,8 @@ if (Astro.locals.user) return Astro.redirect('/cabinet');
     <h1 class="serif" style="font-size:3.2rem;margin:0 0 8px;">Вход в кабинет</h1>
     <p class="muted">Гостям и получателю вход не нужен — им достаточно ссылки.</p>
     <div class="panel" style="padding:20px;margin-top:18px;">
-      <AuthForm client:load mode="login" />
+      {occasion && <p class="notice" style="margin-bottom:16px">«{occasionLabel(occasion)}» · После входа пример откроется в редакторе.</p>}
+      <AuthForm client:load occasion={occasion} mode="login" />
     </div>
     <aside class="panel" style="padding:16px;margin-top:14px;">
       <p class="eyebrow">Демо для защиты</p>
@@ -20,6 +26,6 @@ if (Astro.locals.user) return Astro.redirect('/cabinet');
         Пароль <strong>Demo12345</strong>
       </p>
     </aside>
-    <p class="muted">Нет аккаунта? <a href="/register">Регистрация</a></p>
+    <p class="muted">Нет аккаунта? <a href={'/register' + suffix}>Регистрация</a></p>
   </main>
 </Layout>

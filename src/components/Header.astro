@@ -1,11 +1,14 @@
 ---
-import { LogIn, UserPlus, LogOut, PanelsTopLeft } from 'lucide-react';
+import { selectedOccasion } from '../shared/greetings';
+import { MailOpen, LogIn, UserPlus, LogOut, PanelsTopLeft } from 'lucide-react';
+const occasion = selectedOccasion(Astro.url);
+const suffix = occasion ? `?occasion=${occasion}` : '';
 const user = Astro.locals.user;
 const home = user ? '/cabinet' : '/';
 ---
 
 <header class="site-header">
-  <a class="logo" href={home}>Поздравляем!</a>
+  <a class="logo" href={home}><MailOpen size={26} strokeWidth={1.6} aria-hidden="true" />Поздравляем!</a>
   <nav class="nav" aria-label="Меню организатора">
     {user ? (
       <>
@@ -17,8 +20,8 @@ const home = user ? '/cabinet' : '/';
       </>
     ) : (
       <>
-        <a href="/login" title="Войти"><LogIn size={19} aria-hidden="true" /><span>Войти</span></a>
-        <a class="btn btn-primary" href="/register" title="Регистрация"><UserPlus size={19} aria-hidden="true" /><span>Регистрация</span></a>
+        <a href={'/login' + suffix} title="Войти"><LogIn size={19} aria-hidden="true" /><span>Войти</span></a>
+        <a class="btn btn-primary" href={'/register' + suffix} title="Регистрация"><UserPlus size={19} aria-hidden="true" /><span>Регистрация</span></a>
       </>
     )}
   </nav>

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { OCCASIONS } from '../shared/occasions';
+import { greetings } from '../shared/greetings';
+import { OCCASIONS, isOccasion, type OccasionId } from '../shared/occasions';
 import { PAGE_STATUS_LABEL, type PageStatus } from '../shared/labels';
 import type { PageDto } from '../shared/types';
 import { validateCoverFile } from '../shared/validate';
@@ -11,17 +12,19 @@ type Props = {
   page: PageDto | null;
   publicUrl: string | null;
   screenUrl: string | null;
+  sample?: OccasionId;
   initialNotice?: string | null;
 };
 
 type SaveResponse = { page?: PageDto; error?: string };
 
-export default function Editor({ page: initialPage, publicUrl, screenUrl, initialNotice }: Props) {
+export default function Editor({ page: initialPage, publicUrl, screenUrl, initialNotice, sample }: Props) {
+  const example = sample && greetings[sample];
   const [page, setPage] = useState<PageDto | null>(initialPage);
-  const [occasion, setOccasion] = useState(initialPage?.occasion ?? '');
+  const [occasion, setOccasion] = useState(initialPage?.occasion ?? sample ?? '');
   const [recipientName, setRecipientName] = useState(initialPage?.recipientName ?? '');
-  const [title, setTitle] = useState(initialPage?.title ?? '');
-  const [greeting, setGreeting] = useState(initialPage?.greeting ?? '');
+  const [title, setTitle] = useState(initialPage?.title ?? example?.title ?? '');
+  const [greeting, setGreeting] = useState(initialPage?.greeting ?? example?.text ?? '');
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(initialPage?.coverUrl ?? null);
   const [error, setError] = useState<string | null>(null);
@@ -151,7 +154,7 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
   return (
     <div id="editor" className="editor-layout" data-hydrated={hydrated ? 'yes' : 'no'}>
       {pending && <div className="progress" aria-hidden="true" />}
-      <form className="form" onSubmit={submit}>
+      <form className="form" onSubmit={submit} onChange={() => setNotice(null)}>
         <div className="editor-head">
           <h1>{page?.title || 'Новое поздравление'}</h1>
           <a className="back preview-link" href="#preview">Предпросмотр ↓</a>
@@ -168,7 +171,13 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
                     value={item.id}
                     checked={occasion === item.id}
                     required
-                    onChange={() => setOccasion(item.id)}
+                    onChange={() => {
+                      if (sample && !page && isOccasion(occasion)) {
+                        if (title === greetings[occasion].title) setTitle(greetings[item.id].title);
+                        if (greeting === greetings[occasion].text) setGreeting(greetings[item.id].text);
+                      }
+                      setOccasion(item.id);
+                    }}
                   />
                   <strong>{item.label}</strong>
                   <small>{item.hint}</small>
