@@ -43,6 +43,8 @@ model Page {
   recipientName String
   title         String
   greeting      String
+  eventAt       String?
+  gallery       String @default("[]")
   /// Имя набора файлов обложки без ширины и расширения. Пусто, пока файл не загружен.
   coverBase     String?
   /// Ширины через запятую, например "480,960,1600".

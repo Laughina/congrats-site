@@ -13,6 +13,7 @@ import {
   unpublishPage,
   updatePage,
   type UploadedCover,
+  type PageFields,
 } from './pages';
 
 export type ApiResult = {
@@ -78,7 +79,7 @@ function textField(data: Record<string, unknown>, key: string): string {
 }
 
 async function readPageForm(request: Request): Promise<{
-  fields: { occasion: string; recipientName: string; title: string; greeting: string };
+  fields: PageFields;
   file: UploadedCover | null;
 }> {
   const form = await request.formData();
@@ -86,6 +87,12 @@ async function readPageForm(request: Request): Promise<{
     const value = form.get(key);
     return typeof value === 'string' ? value : '';
   };
+  const photos: UploadedCover[] = [];
+  if (form.getAll('photo').length > 6) throw new ServiceError(400,'Слишком много фотографий.');
+  for (const photo of form.getAll('photo')) {
+    if (!(photo instanceof File) || photo.size > 5*1024*1024) throw new ServiceError(400,'Фото должно быть до 5 МБ.');
+    photos.push({name:photo.name,type:photo.type,bytes:Buffer.from(await photo.arrayBuffer())});
+  }
   const cover = form.get('cover');
   let file: UploadedCover | null = null;
   if (cover instanceof File && cover.size > 0) {
@@ -101,6 +108,9 @@ async function readPageForm(request: Request): Promise<{
       recipientName: read('recipientName'),
       title: read('title'),
       greeting: read('greeting'),
+      eventAt: form.has('eventAt') ? read('eventAt') : undefined,
+      photos,
+      keep: form.has('editGallery') ? form.getAll('keep').map(String) : undefined,
     },
     file,
   };

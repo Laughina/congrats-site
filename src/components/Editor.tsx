@@ -22,6 +22,21 @@ type SaveResponse = { page?: PageDto; error?: string };
 
 export default function Editor({ page: initialPage, publicUrl, screenUrl, initialNotice, sample, guest }: Props) {
   const example = sample && greetings[sample];
+  const [date, setDate] = useState('');
+  const [keep, setKeep] = useState(initialPage?.gallery ?? []);
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [thumbs, setThumbs] = useState<string[]>([]);
+  useEffect(() => {
+    if (initialPage?.eventAt) {
+      const d = new Date(initialPage.eventAt);
+      setDate(new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16));
+    }
+  }, [initialPage?.eventAt]);
+  useEffect(() => {
+    const urls = photos.map(file => URL.createObjectURL(file));
+    setThumbs(urls);
+    return () => urls.forEach(url=>URL.revokeObjectURL(url));
+  },[photos]);
   const [page, setPage] = useState<PageDto | null>(initialPage);
   const [occasion, setOccasion] = useState(initialPage?.occasion ?? sample ?? '');
   const [recipientName, setRecipientName] = useState(initialPage?.recipientName ?? '');
@@ -74,6 +89,10 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
     form.set('recipientName', recipientName);
     form.set('title', title);
     form.set('greeting', greeting);
+    form.set('eventAt', date ? new Date(date).toISOString() : '');
+    form.set('editGallery','1');
+    keep.forEach(url=>form.append('keep',url));
+    photos.forEach(photo=>form.append('photo',photo));
     if (file) form.set('cover', file);
 
     if (guest && !navigator.cookieEnabled) {
@@ -97,6 +116,8 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
     setError(null);
     setFile(null);
     setPreview(data.page.coverUrl);
+    setKeep(data.page.gallery);
+    setPhotos([]);
     return data.page;
   }
 
@@ -264,6 +285,28 @@ export default function Editor({ page: initialPage, publicUrl, screenUrl, initia
               </div>
             </div>
           </div>
+          <details className="extras">
+            <summary>Дата события и фотогалерея</summary>
+            <label className="label">Начало события · ваше местное время
+              <input type="datetime-local" value={date} onChange={e=>setDate(e.target.value)} />
+            </label>
+            <p className="muted">Укажите дату для обратного отсчёта. Можно добавить до 6 фотографий по 5 МБ.</p>
+            <div className="album">{[...keep,...thumbs].map((src,i)=>
+              <button type="button" key={src} aria-label={`Убрать фото ${i+1}`} onClick={()=>{
+                if(i<keep.length)setKeep(keep.filter(url=>url!==src));
+                else setPhotos(photos.filter((_,index)=>index!==i-keep.length));
+              }}><img src={src} alt="" /><span>×</span></button>)}</div>
+            {keep.length+photos.length < 6 && <label className="btn btn-ghost">Добавить фотографии
+              <input className="file-input" type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={event=>{
+                const next=Array.from(event.currentTarget.files ?? []);
+                event.currentTarget.value='';
+                const reason=next.map(file=>validateCoverFile(file)).find(Boolean);
+                if(reason || next.length+photos.length+keep.length>6) return setError(reason || 'Не больше 6 фотографий.');
+                setError(null);
+                setPhotos([...photos,...next]);
+              }}/>
+            </label>}
+          </details>
         </fieldset>
 
         {status === 'published' && <p className="muted">После сохранения гости сразу увидят изменения.</p>}

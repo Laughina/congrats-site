@@ -8,6 +8,8 @@ export type PageDto = {
   recipientName: string;
   title: string;
   greeting: string;
+  eventAt: string | null;
+  gallery: string[];
   status: PageStatus;
   statusLabel: string;
   coverUrl: string | null;
@@ -36,6 +38,8 @@ export type PublicPageDto = {
   recipientName: string;
   title: string;
   greeting: string;
+  eventAt: string | null;
+  gallery: string[];
   coverUrl: string | null;
   coverSrcSet: string | null;
   screenPath: string;

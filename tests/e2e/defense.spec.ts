@@ -24,6 +24,9 @@ test('сценарий защиты: черновик, публикация, м�
   await owner.getByLabel('Заголовок').fill('С юбилеем, проверка');
   await owner.getByLabel('Текст поздравления').fill('Пусть этот день будет тёплым.');
   await owner.getByLabel('Обложка').setInputFiles(cover);
+  await owner.getByText('Дата события и фотогалерея').click();
+  await owner.locator('input[type=datetime-local]').fill('2040-01-01T10:00');
+  await owner.getByLabel('Добавить фотографии').setInputFiles([cover, cover]);
   await expect(owner.getByAltText('Предпросмотр обложки')).toBeVisible();
 
   await owner.getByRole('button', { name: 'Сохранить черновик' }).click();
@@ -50,6 +53,13 @@ test('сценарий защиты: черновик, публикация, м�
   await expect(guest.getByRole('heading', { name: 'С юбилеем, проверка' })).toBeVisible();
   await expect(guest.getByText('Пусть этот день будет тёплым.')).toBeVisible();
 
+  await expect(guest.getByRole('timer')).toContainText('До события');
+  await guest.getByRole('button',{name:'Фотография 1'}).click();
+  await guest.getByLabel('Следующая фотография').click();
+  await expect(guest.getByRole('dialog')).toContainText('2 / 2');
+  await guest.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await guest.getByText('Включить музыку').click();
+  await guest.getByText('Выключить музыку').click();
   await leaveWish(guest, 'Ольга', 'Счастья и ясного неба');
   await leaveWish(guest, 'Игорь', 'Это пожелание нужно скрыть');
   await guest.reload();

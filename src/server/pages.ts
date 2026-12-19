@@ -21,6 +21,31 @@ export type UploadedCover = {
   bytes: Buffer;
 };
 
+export type PageFields = {
+  occasion: string; recipientName: string; title: string; greeting: string;
+  eventAt?: string; photos?: UploadedCover[]; keep?: string[];
+};
+
+type Photo = { base:string; widths:number[] };
+function photoUrl(photo:Photo) {
+  return coverUrls(photo.base,photo.widths.join(',')).url!;
+}
+function readPhotos(page:Page): Photo[] {
+  return JSON.parse(page.gallery);
+}
+
+async function prepareExtras(fields:PageFields, added:Photo[], page?:Page) {
+  const eventAt = fields.eventAt === undefined ? page?.eventAt : fields.eventAt || null;
+  if (eventAt && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(eventAt) || !Number.isFinite(Date.parse(eventAt)))) {
+    throw new ServiceError(400,'Проверьте время события.');
+  }
+  const old = page ? readPhotos(page) : [];
+  const keep = old.filter(photo => !fields.keep || fields.keep.includes(photoUrl(photo)));
+  if (keep.length + (fields.photos?.length ?? 0) > 6) throw new ServiceError(400,'В галерее может быть до 6 фотографий.');
+  for (const file of fields.photos ?? []) added.push(await processCover(file.bytes,file,createId()));
+  return { eventAt, gallery: JSON.stringify([...keep,...added]) };
+}
+
 type PageRow = Page & { pendingCount?: number };
 
 function toPageDto(page: PageRow): PageDto {
@@ -35,6 +60,8 @@ function toPageDto(page: PageRow): PageDto {
     recipientName: page.recipientName,
     title: page.title,
     greeting: page.greeting,
+    eventAt: page.eventAt,
+    gallery: readPhotos(page).map(photoUrl),
     status: page.status,
     statusLabel: PAGE_STATUS_LABEL[page.status],
     coverUrl: covers.url,
@@ -110,7 +137,7 @@ export async function getOwnPage(userId: string, pageId: string): Promise<PageDt
 
 export async function createPage(
   owner: string | ReturnType<typeof guestOwner>,
-  fields: { occasion: string; recipientName: string; title: string; greeting: string },
+  fields: PageFields,
   file: UploadedCover | null,
 ): Promise<PageDto> {
   const parsed = validatePageInput(fields);
@@ -123,10 +150,12 @@ export async function createPage(
     cover = await processCover(file.bytes, file, id);
   }
 
+  const added: Photo[] = [];
   try {
     const page = await prisma.page.create({
       data: {
         id,
+        ...await prepareExtras(fields,added),
         owner: typeof owner === 'string' ? { connect: { id: owner } } : { create: owner },
         slug,
         occasion: parsed.value.occasion,
@@ -140,6 +169,7 @@ export async function createPage(
     });
     return toPageDto(page);
   } catch (error) {
+    added.forEach(photo => deleteCover(photo.base));
     if (cover) deleteCover(cover.base);
     throw error;
   }
@@ -148,7 +178,7 @@ export async function createPage(
 export async function updatePage(
   userId: string,
   pageId: string,
-  fields: { occasion: string; recipientName: string; title: string; greeting: string },
+  fields: PageFields,
   file: UploadedCover | null,
 ): Promise<PageDto> {
   const page = await requireOwnPage(userId, pageId);
@@ -161,24 +191,33 @@ export async function updatePage(
     cover = await processCover(file.bytes, file, page.id);
   }
 
+  const added: Photo[] = [];
   try {
     const updated = await prisma.page.update({
-      where: { id: page.id },
+      where: { id: page.id, gallery:page.gallery },
       data: {
         occasion: parsed.value.occasion,
         recipientName: parsed.value.recipientName,
         title: parsed.value.title,
         greeting: parsed.value.greeting,
+        ...await prepareExtras(fields,added,page),
         ...(cover
           ? { coverBase: cover.base, coverWidths: cover.widths.join(',') }
           : {}),
       },
     });
-    if (cover && page.coverBase && page.coverBase !== cover.base) {
+    added.length = 0;
+    cover = null;
+    const retained = readPhotos(updated);
+    for (const photo of readPhotos(page)) {
+      if (!retained.some(item => item.base === photo.base)) deleteCover(photo.base);
+    }
+    if (updated.coverBase && page.coverBase && page.coverBase !== updated.coverBase) {
       deleteCover(page.coverBase);
     }
     return withPending(updated);
   } catch (error) {
+    added.forEach(photo => deleteCover(photo.base));
     if (cover) deleteCover(cover.base);
     throw error;
   }
@@ -254,6 +293,8 @@ function toPublic(
     recipientName: page.recipientName,
     title: page.title,
     greeting: page.greeting,
+    eventAt: page.eventAt,
+    gallery: readPhotos(page).map(photoUrl),
     coverUrl: covers.url,
     coverSrcSet: covers.srcSet,
     screenPath: `/p/${page.slug}/screen`,

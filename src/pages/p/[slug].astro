@@ -1,4 +1,5 @@
 ---
+import Celebration from '../../components/Celebration';
 import Layout from '../../components/Layout.astro';
 import NotFound from '../../components/NotFound.astro';
 import WishForm from '../../components/WishForm';
@@ -41,6 +42,7 @@ try {
         </div>
       </section>
 
+      <Celebration client:load date={page.eventAt} gallery={page.gallery} />
       <article class="panel letter">
         <p>{page.greeting}</p>
       </article>
