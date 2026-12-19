@@ -743,12 +743,6 @@ textarea:focus {
   min-height: 14px;
 }
 
-.site-footer {
-  padding: 8px 20px 28px;
-  color: var(--color-muted);
-  text-align: center;
-  font-size: 0.9rem;
-}
 
 .back {
   color: var(--color-muted);

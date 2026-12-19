@@ -1,0 +1,50 @@
+---
+import Layout from './Layout.astro';
+import { ChevronRight } from 'lucide-react';
+
+interface Props {
+  title: string;
+  sections: string[][];
+  faq?: boolean;
+}
+const { title, sections, faq } = Astro.props;
+const related = [
+  ['/privacy','Политика конфиденциальности'],
+  ['/terms','Пользовательское соглашение'],
+  ['/cookies','Файлы cookie'],
+  ['/faq','Частые вопросы'],
+].filter(([href]) => href !== Astro.url.pathname);
+---
+<Layout title={title}>
+  <main class="reading">
+    <div class="crumb"><a href="/">Поздравляем!</a><ChevronRight size={14} aria-hidden="true" />{faq ? 'Помощь' : 'Документы'}</div>
+    <h1>{title}</h1>
+    <div class="sheet">
+      {sections.map(([heading, text],index) => faq ? (
+        <details open={index === 0}>
+          <summary>{heading}</summary>
+          <p>{text}</p>
+        </details>
+      ) : (
+        <section>
+          <h2>{heading}</h2>
+          <p>{text}</p>
+        </section>
+      ))}
+    </div>
+    <nav aria-label="Другие материалы">{related.map(([href,label]) => <a href={href}>{label}</a>)}</nav>
+  </main>
+</Layout>
+<style>
+  .reading { max-width: 49rem; margin: auto; padding: 2.5rem 0; overflow-wrap: anywhere; width:calc(100% - 2.5rem); }
+  .crumb, .reading nav { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; color: var(--color-muted); font: .9rem/1.5 Inter, system-ui, sans-serif; }
+  .reading nav { gap: .8rem 1.5rem; margin-top: 1.5rem; }
+  .reading a { color: #185844; text-decoration: underline; text-underline-offset: .25em; }
+  .reading h1 { font-size: clamp(1.55rem, 5vw, 2.75rem); line-height: 1.12; font-weight: 600; margin: 1rem 0 1.6rem; letter-spacing: -.035em; }
+  .sheet { padding: .45rem clamp(1rem, 4vw, 2rem); background: white; border: 1px solid var(--color-line); border-radius: 1.5rem; color: #21262c; }
+  .sheet > * { padding-block: 1.35rem; }
+  .sheet > * + * { border-top: 1px solid #e6e8eb; }
+  .sheet h2, .sheet summary { font: 600 1.075rem/1.45 Inter, system-ui, sans-serif; margin: 0; letter-spacing: -.015em; }
+  .sheet summary { cursor: pointer; color: #185844; }
+  .sheet p { margin: .6rem 0 0; font-size: 1rem; line-height: 1.7; color: #424b55; }
+</style>

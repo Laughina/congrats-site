@@ -3,6 +3,7 @@ import { ClientRouter } from 'astro:transitions';
 import '../styles/global.css';
 import { isGuest } from '../server/auth';
 import { Plus, PanelsTopLeft, LogIn } from 'lucide-react';
+import Footer from './Footer.astro';
 import Header from './Header.astro';
 import LogoutButton from './LogoutButton';
 
@@ -32,7 +33,7 @@ const cabinet = Astro.url.pathname.startsWith('/cabinet');
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <ClientRouter fallback="swap" />
   </head>
-  <body>
+  <body id="top">
     {bare ? (
       <slot />
     ) : cabinet ? (
@@ -62,8 +63,8 @@ const cabinet = Astro.url.pathname.startsWith('/cabinet');
       <>
         <Header />
         <slot />
-        <footer class="site-footer">Поздравляем · одна ссылка вместо десятка чатов</footer>
       </>
     )}
+    {!bare && <Footer />}
   </body>
 </html>
